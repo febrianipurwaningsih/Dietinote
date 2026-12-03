@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Dietinote — Nutrition Care Process (NCP) Digital</title>
+<meta name="description" content="Dietinote — website Nutrition Care Process (NCP) / Proses Asuhan Gizi Terstandar (PAGT): pengkajian gizi terintegrasi, diagnosis PES, intervensi, monev, preskripsi diet, dan ekspor PDF.">
+<link rel="icon" type="image/png" href="assets/img/logo-96.png">
+<link rel="stylesheet" href="assets/css/style.css">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+<body>
+
+<!-- Ornamen bintang berkelap-kelip (latar belakang, dekoratif) -->
+<div class="starfield" id="starfield" aria-hidden="true"></div>
+
+<!-- ================= WELCOME ================= -->
+<section id="screen-welcome" class="welcome">
+  <div class="welcome-bg"></div>
+  <div class="welcome-inner">
+    <div class="welcome-brand">
+      <img class="logo-lg" src="assets/img/logo.png" alt="Logo Dietinote">
+      <div>
+        <h1 class="brand-name">Dietinote</h1>
+        <p class="brand-tag">Nutrition Care Process Digital · Proses Asuhan Gizi Terstandar (PAGT)</p>
+      </div>
+    </div>
+
+    <div class="welcome-card">
+      <p class="welcome-hello">Welcome, <strong>Dietisien!</strong></p>
+      <p class="welcome-sub">Website Nutrition Care Process (NCP) digital untuk pengkajian gizi terintegrasi hingga preskripsi diet — data terminologi PAGT, rumus perhitungan, TKPI 2019, dan AKG 2019.</p>
+
+      <div class="welcome-cta">
+        <button class="cta-btn" id="btn-start-dewasa">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 12a5 5 0 1 0-5-5 5 5 0 0 0 5 5Zm0 2c-4 0-8 2-8 4.5V21h16v-2.5C20 16 16 14 12 14Z" fill="currentColor"/></svg>
+          <span class="cta-title">Mulai NCP Dewasa</span>
+          <span class="cta-sub">Antropometri, biokimia, recall/FFQ, PES, preskripsi diet</span>
+        </button>
+        <button class="cta-btn cta-child" id="btn-start-anak">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a4 4 0 0 1 4 4 4 4 0 0 1-1.5 3.1A6 6 0 0 1 19 15v5a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-5a6 6 0 0 1 4.5-5.9A4 4 0 0 1 8 6a4 4 0 0 1 4-4Z" fill="currentColor"/></svg>
+          <span class="cta-title">Mulai NCP Anak</span>
+          <span class="cta-sub">Z-Score WHO (PSG Balita), EER, grafik pertumbuhan</span>
+        </button>
+      </div>
+
+      <div id="welcome-continue" class="welcome-continue" hidden>
+        <div class="continue-info">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2a10 10 0 1 0 10 10A10 10 0 0 0 12 2Zm1 15h-2v-6h2Zm0-8h-2V7h2Z" fill="currentColor"/></svg>
+          <span>Terdapat data pengisian tersimpan (lokal) terakhir.</span>
+        </div>
+        <div class="continue-actions">
+          <button class="btn btn-primary btn-sm" id="btn-continue">Lanjutkan Pengisian</button>
+          <button class="btn btn-ghost btn-sm" id="btn-discard">Hapus Data Tersimpan</button>
+        </div>
+      </div>
+
+      <div class="welcome-note">
+        <strong>Catatan:</strong> Website ini berjalan langsung di browser Anda (data tidak tersimpan permanen di server). Pastikan Anda mengunduh/menyimpan hasil akhir menggunakan tombol <em>Download PDF / Save as PDF</em> sebelum menutup halaman.
+      </div>
+    </div>
+
+    <footer class="welcome-footer">
+      <p>Sumber data: Terminologi PAGT · Kalkulator Gizi · TKPI 2019 (Kemenkes RI) · AKG 2019 (Permenkes 28/2019) · PSG Balita (WHO) · Diet &amp; Terapi Gizi Klinik/Anak</p>
+      <p>Dietinote &copy; 2026 — by <b>Febriani Purwaningsih, S.Gz, Dietisien</b>. Alat bantu dokumentasi asuhan gizi; keputusan klinis tetap menjadi tanggung jawab dietisien.</p>
+    </footer>
+  </div>
+</section>
+
+<!-- ================= FORM APP ================= -->
+<section id="screen-form" hidden>
+  <header class="topbar">
+    <div class="topbar-left">
+      <img class="logo-sm" src="assets/img/logo.png" alt="Logo Dietinote">
+      <span class="topbar-title">Dietinote</span>
+      <span class="mode-badge" id="mode-badge">NCP Dewasa</span>
+    </div>
+    <div class="topbar-right">
+      <button class="btn btn-ghost btn-sm" id="btn-back-home" type="button" title="Kembali ke halaman depan">
+        <svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 3.1 2 11h3v9h6v-6h2v6h6v-9h3L12 3.1Z" fill="currentColor"/></svg>
+        <span>Beranda</span>
+      </button>
+      <button class="btn btn-outline btn-sm" id="btn-print-top" type="button">
+        <svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M6 2h12v5H6zM5 9h14a2 2 0 0 1 2 2v6h-4v5H7v-5H3v-6a2 2 0 0 1 2-2Zm4 7v4h6v-4Z" fill="currentColor"/></svg>
+        <span>Cetak / Save as PDF</span>
+      </button>
+      <button class="btn btn-primary btn-sm" id="btn-download-top" type="button">
+        <svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 3v10.2l3.6-3.6L17 11l-5 5-5-5 1.4-1.4L12 13.2V3zM5 19h14v2H5z" fill="currentColor"/></svg>
+        <span>Download PDF</span>
+      </button>
+    </div>
+  </header>
+
+  <nav class="stepper" id="stepper" aria-label="Langkah pengisian"></nav>
+
+  <main class="steps-wrap">
+    <div class="step-panel" id="step-1" data-step="1"></div>
+    <div class="step-panel" id="step-2" data-step="2" hidden></div>
+    <div class="step-panel" id="step-3" data-step="3" hidden></div>
+    <div class="step-panel" id="step-4" data-step="4" hidden></div>
+    <div class="step-panel" id="step-5" data-step="5" hidden></div>
+    <div class="step-panel" id="step-6" data-step="6" hidden></div>
+    <div class="step-panel" id="step-7" data-step="7" hidden></div>
+
+    <div class="step-nav">
+      <button class="btn btn-outline" id="btn-prev" type="button">&#8592; Sebelumnya</button>
+      <div class="step-nav-mid" id="step-hint"></div>
+      <button class="btn btn-primary" id="btn-next" type="button">Selanjutnya &#8594;</button>
+    </div>
+  </main>
+  <footer class="form-foot">Dietinote &copy; 2026 — by <b>Febriani Purwaningsih, S.Gz, Dietisien</b></footer>
+</section>
+
+<!-- Root modal & toast -->
+<div id="modal-root"></div>
+<div id="toast-root"></div>
+
+<!-- Hidden document for print -->
+<div id="print-root" aria-hidden="true"></div>
+
+<!-- html2pdf (bundel lokal; jika gagal dimuat, tombol otomatis beralih ke dialog cetak) -->
+<script src="assets/vendor/html2pdf.bundle.min.js" defer onerror="window.__html2pdfFailed=true"></script>
+
+<script src="assets/js/data-tkpi.js"></script>
+<script src="assets/js/data-pagt.js"></script>
+<script src="assets/js/data-zscore.js"></script>
+<script src="assets/js/data-akg.js"></script>
+<script src="assets/js/data-diet.js"></script>
+<script src="assets/js/data-biokimia.js"></script>
+<script src="assets/js/data-obat.js"></script>
+<script src="assets/js/calc.js"></script>
+<script src="assets/js/ui.js"></script>
+<script src="assets/js/charts.js"></script>
+<script src="assets/js/assessment.js"></script>
+<script src="assets/js/plan.js"></script>
+<script src="assets/js/pdf.js"></script>
+<script src="assets/js/app.js"></script>
+</body>
+</html>
