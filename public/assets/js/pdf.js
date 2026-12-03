@@ -406,7 +406,7 @@ _fixHtml2pdfGeometry(){
    3) elemen ber-gaya break-before:always (lampiran grafik) mulai di
       halaman baru. */
 _preparePagination(holder){
-  const PAGE_H = 1020; /* 270 mm dalam px CSS (html2pdf membulatkan ke bawah) */
+  const PAGE_H = 1020.5; /* tinggi halaman ekspor dlm px CSS: floor(813 px x 270/215) / 2 */
   const AVOID_SEL = "table, .sec-block, tr, .pes-item, .gcell, .kesimpulan, " +
     ".rincian > div, .ttd-block, .doc-kop, .doc-list li, p, h2, h3, .f, .flow-block";
   const HEAD_SEL = "h2.sec, h3.sub";
@@ -518,6 +518,22 @@ async downloadPDF(){
     return;
   }
   UI.toast("Menyusun PDF... mohon tunggu", true);
+  /* KRITIS: kunci scroll halaman selama ekspor. html2canvas menggeser
+     tangkapan elemen ber-position:fixed sebesar scrollY jendela — tanpa ini,
+     halaman pertama PDF kosong di atas, baris tabel terbelah di batas
+     halaman, dan bagian bawah dokumen terpotong. Cukup scrollTo(0,0) tidak
+     aman: CSS global scroll-behavior:smooth membuatnya animasi asinkron,
+     dan penyisipan iframe oleh html2canvas dapat menggeser scroll kembali
+     (scroll anchoring). Solusi: overflow:hidden pada <html> — dokumen tak
+     bisa digulir sama sekali dan scrollY terkunci 0 — lalu pulihkan semua
+     setelah ekspor selesai. */
+  const sx = window.scrollX, sy = window.scrollY;
+  const htmlEl = document.documentElement;
+  const prevBehavior = htmlEl.style.scrollBehavior;
+  const prevOverflow = htmlEl.style.overflow;
+  htmlEl.style.scrollBehavior = "auto";
+  htmlEl.style.overflow = "hidden";
+  if (sy || sx) window.scrollTo(0, 0);
   /* Salinan off-screen. Margin kiri-kanan 25,4 mm dibawa oleh desain
      (padding .doc-page), margin atas-bawah 30 mm per halaman diatur
      html2pdf — sama persis dengan dialog cetak (@page 30mm 25.4mm). */
@@ -545,7 +561,7 @@ async downloadPDF(){
       margin: [30, 0, 30, 0],
       filename: this.filename(),
       image: { type: "jpeg", quality: 0.96 },
-      html2canvas: { scale: 2, useCORS: true },
+      html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: 1024, windowHeight: 768 },
       jsPDF: { unit: "mm", format: [215, 330], orientation: "portrait" },
       pagebreak: { mode: ["css", "legacy"],
         avoid: [".sec-block", "table", "tr", ".pes-item", ".gcell", ".kesimpulan",
@@ -569,6 +585,9 @@ async downloadPDF(){
     UI.toast("Gagal menyusun PDF \u2014 membuka dialog cetak sebagai alternatif");
     setTimeout(() => window.print(), 400);
   } finally {
+    if (sy || sx) window.scrollTo(sx, sy);
+    htmlEl.style.scrollBehavior = prevBehavior;
+    htmlEl.style.overflow = prevOverflow;
     holder.remove();
     document.querySelectorAll(".html2pdf__overlay").forEach(el => el.remove());
   }
