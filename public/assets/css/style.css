@@ -197,6 +197,11 @@ h1,h2,h3,h4{line-height:1.28;letter-spacing:-.012em}
 .chip button{border:none;background:var(--red-bg);color:var(--red);width:20px;height:20px;border-radius:50%;display:grid;place-items:center;font-size:.7rem;transition:transform .12s}
 .chip button:hover{transform:scale(1.12)}
 .chip .chip-code{font-size:.68rem;color:var(--blue);background:var(--blue-light);border-radius:5px;padding:0 6px}
+/* Pemeriksaan fisik item "(sebutkan)": temuan diketik, bukan +/- */
+.pd-detail-row{display:flex;gap:8px;margin:0 0 6px}
+.pd-detail-row input{flex:1;border:1.5px solid var(--teal);border-radius:8px;padding:7px 10px;font-size:.85rem}
+.chip.pd-text-chip{padding-right:8px}
+.pd-text-chip input[type="text"]{border:1px solid var(--line);border-radius:8px;padding:3px 8px;font-size:.78rem;min-width:140px;max-width:240px}
 
 /* ============ RESULT BOXES ============ */
 .result-box{position:relative;background:linear-gradient(135deg,#F1FBF8,#EDF7FB);border:1px solid #C8E6E1;border-radius:var(--r);padding:16px;margin-top:14px}
@@ -396,10 +401,10 @@ td.mp-warn{color:var(--amber);font-weight:700}
 .doc .rincian .f{font-family:"Courier New",monospace;font-size:8.8pt;background:#F4F8F9;border:.6pt dashed #B9CDD1;border-radius:3pt;padding:4pt 7pt;margin:3pt 0;display:block}
 /* ---- Meal Plan: tabel menu per waktu makan ---- */
 .doc p.f{font-size:8.8pt;color:#4A656D;margin:4pt 0 7pt;line-height:1.45}
-.doc .mpd-table{font-size:8.8pt;break-inside:auto;page-break-inside:auto}
-.doc .mpd-table th{font-size:7.6pt}
-.doc .mpd-table td{padding:3pt 5pt}
-.doc .mpd-table td.mpd-food{font-weight:700;vertical-align:top}
+.doc .mpd-table{font-size:8.6pt;break-inside:auto;page-break-inside:auto}
+.doc .mpd-table th{font-size:7.4pt;letter-spacing:.1pt}
+.doc .mpd-table td{padding:2.8pt 4pt}
+.doc .mpd-table td.mpd-food{font-weight:700;vertical-align:top;width:19%}
 .doc .mpd-table tfoot td{background:#F2F8F9;font-weight:700}
 .doc .mpd-table tfoot tr{break-inside:avoid;page-break-inside:avoid}
 

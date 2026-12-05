@@ -235,6 +235,7 @@ go(step){
     8: "Periksa pratinjau, lalu unduh PDF"
   };
   document.getElementById("step-hint").textContent = `Langkah ${step}/8 \u2014 ${hints[step]}`;
+  if (step === 7 && typeof Mealplan !== "undefined") Mealplan.refreshRekom(); /* rekomendasi kalori selalu terkini dari perhitungan STEP 2 */
   if (step === 8) this.refreshPreview();
   this.save();
   window.scrollTo({ top: 0, behavior: "smooth" });

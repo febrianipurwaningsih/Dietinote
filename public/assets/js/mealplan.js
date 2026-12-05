@@ -171,25 +171,25 @@ bahanGizi(b){
   if (!f || !b.berat || b.berat <= 0) return null;
   const k = b.berat / 100;
   return {
-    e: f.energi * k, p: f.protein * k, l: f.lemak * k, kh: f.karbohidrat * k
+    e: f.energi * k, p: f.protein * k, l: f.lemak * k, kh: f.karbohidrat * k, s: (f.serat || 0) * k
   };
 },
 
 timeTotal(t){
-  const tot = { e: 0, p: 0, l: 0, kh: 0, n: 0 };
+  const tot = { e: 0, p: 0, l: 0, kh: 0, s: 0, n: 0 };
   for (const it of t.items) for (const b of it.bahan){
     const g = this.bahanGizi(b);
     if (!g) continue;
-    tot.e += g.e; tot.p += g.p; tot.l += g.l; tot.kh += g.kh; tot.n++;
+    tot.e += g.e; tot.p += g.p; tot.l += g.l; tot.kh += g.kh; tot.s += g.s; tot.n++;
   }
   return tot;
 },
 
 totals(){
-  const tot = { e: 0, p: 0, l: 0, kh: 0 };
+  const tot = { e: 0, p: 0, l: 0, kh: 0, s: 0 };
   for (const t of S.mealplan.times){
     const tt = this.timeTotal(t);
-    tot.e += tt.e; tot.p += tt.p; tot.l += tt.l; tot.kh += tt.kh;
+    tot.e += tt.e; tot.p += tt.p; tot.l += tt.l; tot.kh += tt.kh; tot.s += tt.s;
   }
   return tot;
 },
@@ -200,16 +200,13 @@ totals(){
 render(){
   const root = document.getElementById("step-7");
   const mp = S.mealplan;
-  const rec = this.rekomendasiKalori();
   root.innerHTML = `
   <div class="card">
     <div class="card-title"><span class="code">STEP 7</span> Pembagian Menu Sehari (Meal Plan)</div>
-    <div class="card-desc">Susun pembagian menu sehari berdasarkan jenis diet dan target kalori. Template menu berasal dari <i>Menu Meal Plan Harian Indonesia 1000\u20132800 kkal (TKPI 2019)</i>; seluruh bahan dapat diedit, dihapus, atau diganti \u2014 nilai gizi dihitung ulang otomatis dari TKPI 2019.</div>
     <div class="grid g2">
       <div class="field">
         <label>Jenis Diet (Meal Plan)</label>
-        <input type="text" id="mp-jenis" value="${UI.esc(mp.jenis || "")}" placeholder="mis. Diet DM (Tepat Jadwal, Jumlah, dan Jenis) \u2014 terisi otomatis dari Preskripsi Diet" autocomplete="off">
-        <div class="hint">Terisi otomatis mengikuti jenis diet pada STEP 6 Preskripsi Diet \u2014 tetap dapat diketik / diubah manual.</div>
+        <input type="text" id="mp-jenis" value="${UI.esc(mp.jenis || "")}" placeholder="mis. Diet DM (Tepat Jadwal, Jumlah, dan Jenis)" autocomplete="off">
       </div>
       <div class="field">
         <label>Target Kalori (17 tingkat: 1000\u20132800 kkal)</label>
@@ -220,7 +217,7 @@ render(){
     <div class="info-note" id="mp-batasan" style="display:none"></div>
   </div>
 
-  <div class="warn-note" id="mp-note">Menu ini adalah <b>rekomendasi dasar Gizi Seimbang</b>. Ahli gizi dapat mengedit atau menghapus bahan/cara pengolahan pada menu di bawah ini sesuai jenis diet yang direkomendasikan di atas.</div>
+  <div class="warn-note" id="mp-note">Menu berikut adalah rekomendasi dasar Gizi Seimbang yang dapat diedit atau dihapus bahan/cara pengolahannya oleh ahli gizi sesuai jenis diet di atas.</div>
 
   <div id="mp-times"></div>
 
@@ -233,8 +230,21 @@ render(){
   const jenisInput = document.getElementById("mp-jenis");
   jenisInput.addEventListener("input", () => { S.mealplan.jenis = jenisInput.value; App.save(); });
 
-  /* pilihan tingkat kalori */
+  this.refreshRekom();
+  this._renderBatasan();
+  this._renderTimes();
+  this._renderRingkasan();
+},
+
+/* Render ulang pil tingkat kalori + rekomendasi otomatis. Dipanggil setiap
+   kali memasuki STEP 7 (App.go) agar rekomendasi selalu mengikuti kebutuhan
+   energi pasien terkini dari perhitungan STEP 2 — bukan saat halaman dibuka. */
+refreshRekom(){
   const levelsEl = document.getElementById("mp-levels");
+  if (!levelsEl) return;
+  const hintEl = document.getElementById("mp-rekom-hint");
+  const mp = S.mealplan;
+  const rec = this.rekomendasiKalori();
   const levels = window.MEALPLAN_DB.levels;
   levelsEl.innerHTML = levels.map(lv => `
     <button type="button" class="mp-level${mp.kalori === lv ? " on" : ""}${rec.level === lv ? " rec" : ""}" data-mp-level="${lv}">
@@ -243,15 +253,9 @@ render(){
   levelsEl.querySelectorAll("[data-mp-level]").forEach(b => b.addEventListener("click", () => {
     this.loadLevel(+b.dataset.mpLevel);
   }));
-
-  const hintEl = document.getElementById("mp-rekom-hint");
-  hintEl.innerHTML = rec.energy
-    ? `\u2605 Rekomendasi otomatis: <b>${rec.level} kkal</b> \u2014 paling mendekati kebutuhan energi pasien ${Calc.fmtInt(rec.energy)} kkal/hari (perhitungan STEP 2).`
-    : `Lengkapi antropometri pada STEP 2 agar tingkat kalori dapat direkomendasikan otomatis.`;
-
-  this._renderBatasan();
-  this._renderTimes();
-  this._renderRingkasan();
+  if (hintEl) hintEl.innerHTML = rec.energy
+    ? `\u2605 <b>${rec.level} kkal</b> \u2014 paling mendekati kebutuhan energi pasien ${Calc.fmtInt(rec.energy)} kkal/hari.`
+    : "";
 },
 
 _renderBatasan(){
@@ -342,6 +346,7 @@ _timeCardHTML(t, ti){
         <td class="mono" data-mp-g="${ti}.${ii}.${bi}.p">\u2013</td>
         <td class="mono" data-mp-g="${ti}.${ii}.${bi}.l">\u2013</td>
         <td class="mono" data-mp-g="${ti}.${ii}.${bi}.kh">\u2013</td>
+        <td class="mono" data-mp-g="${ti}.${ii}.${bi}.s">\u2013</td>
         <td><button class="del" data-mp-delbahan="${ti}.${ii}.${bi}" type="button" title="Hapus baris bahan">\u00d7</button></td>
       </tr>`);
     });
@@ -359,7 +364,7 @@ _timeCardHTML(t, ti){
         <td class="mp-bahan-cell"><input type="text" data-mp-bahan="${ti}.${ii}.0" value="" placeholder="Cari bahan TKPI 2019\u2026" autocomplete="off"></td>
         <td><input type="text" data-mp-urt="${ti}.${ii}.0" value="" placeholder="mis. 1 mangkok"></td>
         <td><input type="number" step="any" min="0" class="mp-berat" data-mp-berat="${ti}.${ii}.0" value="" placeholder="0"></td>
-        <td class="mono">\u2013</td><td class="mono">\u2013</td><td class="mono">\u2013</td><td class="mono">\u2013</td>
+        <td class="mono">\u2013</td><td class="mono">\u2013</td><td class="mono">\u2013</td><td class="mono">\u2013</td><td class="mono">\u2013</td>
         <td></td>
       </tr>`);
       it.bahan.push({ code: null, name: "", urt: "", berat: 0 });
@@ -379,7 +384,7 @@ _timeCardHTML(t, ti){
     <div class="tbl-wrap"><table class="tbl mp-tbl">
       <thead><tr>
         <th>Nama Makanan / Masakan</th><th>Jenis Bahan (TKPI 2019)</th><th>URT</th>
-        <th>Berat (gr)</th><th>Energi (kkal)</th><th>Protein (gr)</th><th>Lemak (gr)</th><th>Karbohidrat (gr)</th><th></th>
+        <th>Berat (gr)</th><th>Energi (kkal)</th><th>Protein (gr)</th><th>Lemak (gr)</th><th>Karbohidrat (gr)</th><th>Serat (gr)</th><th></th>
       </tr></thead>
       <tbody>${rows.join("")}</tbody>
       <tfoot><tr class="mp-subtotal">
@@ -388,6 +393,7 @@ _timeCardHTML(t, ti){
         <td class="mono" data-mp-sub="${ti}.p">\u2013</td>
         <td class="mono" data-mp-sub="${ti}.l">\u2013</td>
         <td class="mono" data-mp-sub="${ti}.kh">\u2013</td>
+        <td class="mono" data-mp-sub="${ti}.s">\u2013</td>
         <td></td>
       </tr></tfoot>
     </table></div>` : `<div class="empty-hint">Belum ada menu pada waktu makan ini \u2014 klik \u201c+ Tambah Menu Makanan\u201d.</div>`}
@@ -483,19 +489,20 @@ _wireTime(ti){
 
 /* ---------- pembaruan angka (tanpa render ulang: fokus input tetap) ---------- */
 _updateNumbers(){
+  const pick = (o, k) => k === "e" ? o.e : k === "p" ? o.p : k === "l" ? o.l : k === "s" ? o.s : o.kh;
   document.querySelectorAll("[data-mp-g]").forEach(cell => {
     const [a, b, c, k] = cell.dataset.mpG.split(".");
     const t = S.mealplan.times[+a];
     const it = t && t.items[+b];
     const bh = it && it.bahan[+c];
     const g = bh ? this.bahanGizi(bh) : null;
-    cell.textContent = g ? Calc.fmt(k === "e" ? g.e : k === "p" ? g.p : k === "l" ? g.l : g.kh) : "\u2013";
+    cell.textContent = g ? Calc.fmt(pick(g, k)) : "\u2013";
   });
   document.querySelectorAll("[data-mp-sub]").forEach(cell => {
     const [a, k] = cell.dataset.mpSub.split(".");
     const t = S.mealplan.times[+a];
-    const sub = t ? this.timeTotal(t) : { e: 0, p: 0, l: 0, kh: 0 };
-    cell.textContent = sub.n ? Calc.fmt(k === "e" ? sub.e : k === "p" ? sub.p : k === "l" ? sub.l : sub.kh) : "\u2013";
+    const sub = t ? this.timeTotal(t) : { e: 0, p: 0, l: 0, kh: 0, s: 0 };
+    cell.textContent = sub.n ? Calc.fmt(pick(sub, k)) : "\u2013";
   });
   this._renderRingkasan();
 },
@@ -507,11 +514,18 @@ kebutuhanGizi(){
   const k = (typeof Assessment !== "undefined") ? Assessment.kebutuhan() : null;
   const mk = (typeof Assessment !== "undefined") ? Assessment.makroHasil() : null;
   if (!k || !k.energy) return null;
+  /* kebutuhan serat: AKG 2019 sesuai usia & jenis kelamin pasien */
+  let serat = null;
+  const usia = (typeof App !== "undefined" && App.usia) ? App.usia() : null;
+  if (usia && usia.decimalYears && typeof Calc !== "undefined" && Calc.akgGet){
+    serat = Calc.akgGet(Calc.akgGroup(usia.decimalYears, S.pasien.jk), "serat") || null;
+  }
   return {
     e: k.energy,
     p: mk ? mk.protein : null,
     l: mk ? mk.lemak : null,
-    kh: mk ? mk.karbo : null
+    kh: mk ? mk.karbo : null,
+    s: serat
   };
 },
 
@@ -529,20 +543,20 @@ _renderRingkasan(){
     const cls = p === null ? "" : (p >= 90 && p <= 110) ? "mp-ok" : "mp-warn";
     return `<td class="mono ${cls}">${v === null ? "\u2013" : Calc.fmt(v) + " " + unit}${p === null ? "" : `<br><small>${Calc.fmt(p)}%</small>`}</td>`;
   };
-  const row = (label, sub, ve, vp, vl, vkh, pe, pp, pl, pkh) => `
+  const row = (label, sub, vals, ps) => `
     <tr><td><b>${label}</b>${sub ? `<br><small style="color:var(--ink-3)">${sub}</small>` : ""}</td>
-    ${cell(ve, "kkal", pe)}${cell(vp, "g", pp)}${cell(vl, "g", pl)}${cell(vkh, "g", pkh)}</tr>`;
-  const selisih = kb ? `
-    ${row("Selisih (asupan \u2013 kebutuhan)", "", tot.e - kb.e, kb.p !== null ? tot.p - kb.p : null,
-      kb.l !== null ? tot.l - kb.l : null, kb.kh !== null ? tot.kh - kb.kh : null, null, null, null, null)}` : "";
+    ${vals.map((v, i) => cell(v, i === 0 ? "kkal" : "g", ps[i])).join("")}</tr>`;
   el.innerHTML = `
   <div class="tbl-wrap"><table class="tbl">
-    <thead><tr><th style="width:26%"></th><th>Energi</th><th>Protein</th><th>Lemak</th><th>Karbohidrat</th></tr></thead>
+    <thead><tr><th style="width:22%"></th><th>Energi</th><th>Protein</th><th>Lemak</th><th>Karbohidrat</th><th>Serat</th></tr></thead>
     <tbody>
-    ${row("Total Asupan Sehari", "hasil meal plan di atas", tot.e, tot.p, tot.l, tot.kh,
-      pct(tot.e, kb && kb.e), pct(tot.p, kb && kb.p), pct(tot.l, kb && kb.l), pct(tot.kh, kb && kb.kh))}
-    ${kb ? row("Kebutuhan Gizi Pasien", "perhitungan STEP 2", kb.e, kb.p, kb.l, kb.kh, null, null, null, null) : ""}
-    ${selisih}
+    ${row("Total Asupan Sehari", "hasil meal plan di atas", [tot.e, tot.p, tot.l, tot.kh, tot.s],
+      [pct(tot.e, kb && kb.e), pct(tot.p, kb && kb.p), pct(tot.l, kb && kb.l), pct(tot.kh, kb && kb.kh), pct(tot.s, kb && kb.s)])}
+    ${kb ? row("Kebutuhan Gizi Pasien", kb.s !== null ? "perhitungan STEP 2; serat: AKG 2019 (usia & jenis kelamin)" : "perhitungan STEP 2",
+      [kb.e, kb.p, kb.l, kb.kh, kb.s], [null, null, null, null, null]) : ""}
+    ${kb ? row("Selisih (asupan \u2013 kebutuhan)", "",
+      [tot.e - kb.e, kb.p !== null ? tot.p - kb.p : null, kb.l !== null ? tot.l - kb.l : null, kb.kh !== null ? tot.kh - kb.kh : null, kb.s !== null ? tot.s - kb.s : null],
+      [null, null, null, null, null]) : ""}
     </tbody>
   </table></div>
   ${kb ? (tot.e >= kb.e * 0.9 && tot.e <= kb.e * 1.1
@@ -582,11 +596,12 @@ toDocHTML(){
         const g = this.bahanGizi(b);
         rows.push(`<tr>
           ${bi === 0 ? `<td rowspan="${Math.max(1, it.bahan.length)}" class="mpd-food">${UI.esc(it.nama) || "-"}</td>` : ""}
-          <td>${UI.esc(b.name) || "-"}${b.code ? ` <span class="lbl-code">${b.code}</span>` : ""}</td>
+          <td>${UI.esc(b.name) || "-"}</td>
           <td>${UI.esc(b.urt) || "-"}</td>
           <td class="mono">${b.berat ? Calc.fmt(b.berat) : "-"}</td>
           <td class="mono">${g ? fmt(g.e) : "-"}</td><td class="mono">${g ? fmt(g.p) : "-"}</td>
           <td class="mono">${g ? fmt(g.l) : "-"}</td><td class="mono">${g ? fmt(g.kh) : "-"}</td>
+          <td class="mono">${g ? fmt(g.s) : "-"}</td>
         </tr>`);
       });
     });
@@ -594,26 +609,29 @@ toDocHTML(){
     <h3 class="sub">${UI.esc(t.name)}${t.jam ? " \u2014 Jam " + UI.esc(t.jam) : ""}</h3>
     <table class="mpd-table">
       <thead><tr><th>Nama Makanan / Masakan</th><th>Jenis Bahan (TKPI 2019)</th><th>URT</th>
-      <th>Berat (gr)</th><th>Energi (kkal)</th><th>Protein (gr)</th><th>Lemak (gr)</th><th>Karbohidrat (gr)</th></tr></thead>
+      <th>Berat (gr)</th><th>Energi (kkal)</th><th>Protein (gr)</th><th>Lemak (gr)</th><th>Karbohidrat (gr)</th><th>Serat (gr)</th></tr></thead>
       <tbody>${rows.join("")}</tbody>
       <tfoot><tr><td colspan="4"><b>Subtotal ${UI.esc(t.name)}${t.jam ? " Jam " + UI.esc(t.jam) : ""}</b></td>
         <td><b>${sub.n ? fmt(sub.e) : "-"}</b></td><td><b>${sub.n ? fmt(sub.p) : "-"}</b></td>
-        <td><b>${sub.n ? fmt(sub.l) : "-"}</b></td><td><b>${sub.n ? fmt(sub.kh) : "-"}</b></td></tr></tfoot>
+        <td><b>${sub.n ? fmt(sub.l) : "-"}</b></td><td><b>${sub.n ? fmt(sub.kh) : "-"}</b></td>
+        <td><b>${sub.n ? fmt(sub.s) : "-"}</b></td></tr></tfoot>
     </table>`;
   }).join("");
 
   const cmpRows = `
     <tr><td class="k">Total Asupan Sehari (hasil meal plan)</td>
-      <td class="mono">${fmt(tot.e)} kkal</td><td class="mono">${fmt(tot.p)} g</td><td class="mono">${fmt(tot.l)} g</td><td class="mono">${fmt(tot.kh)} g</td></tr>
-    ${kb ? `<tr><td class="k">Kebutuhan Gizi Pasien (perhitungan)</td>
+      <td class="mono">${fmt(tot.e)} kkal</td><td class="mono">${fmt(tot.p)} g</td><td class="mono">${fmt(tot.l)} g</td><td class="mono">${fmt(tot.kh)} g</td><td class="mono">${fmt(tot.s)} g</td></tr>
+    ${kb ? `<tr><td class="k">Kebutuhan Gizi Pasien (perhitungan)${kb.s !== null ? " \u2014 serat: AKG 2019" : ""}</td>
       <td class="mono">${fmt(kb.e)} kkal</td><td class="mono">${kb.p !== null ? fmt(kb.p) + " g" : "-"}</td>
-      <td class="mono">${kb.l !== null ? fmt(kb.l) + " g" : "-"}</td><td class="mono">${kb.kh !== null ? fmt(kb.kh) + " g" : "-"}</td></tr>
+      <td class="mono">${kb.l !== null ? fmt(kb.l) + " g" : "-"}</td><td class="mono">${kb.kh !== null ? fmt(kb.kh) + " g" : "-"}</td>
+      <td class="mono">${kb.s !== null ? fmt(kb.s) + " g" : "-"}</td></tr>
     <tr><td class="k">Persentase Pemenuhan (%)</td>
       <td class="mono">${pct(tot.e, kb.e)}</td><td class="mono">${pct(tot.p, kb.p)}</td>
-      <td class="mono">${pct(tot.l, kb.l)}</td><td class="mono">${pct(tot.kh, kb.kh)}</td></tr>
+      <td class="mono">${pct(tot.l, kb.l)}</td><td class="mono">${pct(tot.kh, kb.kh)}</td><td class="mono">${pct(tot.s, kb.s)}</td></tr>
     <tr><td class="k">Selisih (asupan \u2013 kebutuhan)</td>
       <td class="mono">${fmt(tot.e - kb.e)} kkal</td><td class="mono">${kb.p !== null ? fmt(tot.p - kb.p) + " g" : "-"}</td>
-      <td class="mono">${kb.l !== null ? fmt(tot.l - kb.l) + " g" : "-"}</td><td class="mono">${kb.kh !== null ? fmt(tot.kh - kb.kh) + " g" : "-"}</td></tr>` : ""}
+      <td class="mono">${kb.l !== null ? fmt(tot.l - kb.l) + " g" : "-"}</td><td class="mono">${kb.kh !== null ? fmt(tot.kh - kb.kh) + " g" : "-"}</td>
+      <td class="mono">${kb.s !== null ? fmt(tot.s - kb.s) + " g" : "-"}</td></tr>` : ""}
   `;
 
   return `
@@ -626,7 +644,7 @@ toDocHTML(){
   ${timeTables}
   <h3 class="sub">Perbandingan Total Asupan Sehari vs Kebutuhan Gizi Pasien</h3>
   <table>
-    <thead><tr><th style="width:30%">Keterangan</th><th>Energi</th><th>Protein</th><th>Lemak</th><th>Karbohidrat</th></tr></thead>
+    <thead><tr><th style="width:26%">Keterangan</th><th>Energi</th><th>Protein</th><th>Lemak</th><th>Karbohidrat</th><th>Serat</th></tr></thead>
     <tbody>${cmpRows}</tbody>
   </table>`;
 }

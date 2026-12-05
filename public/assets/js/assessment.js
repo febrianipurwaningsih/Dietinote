@@ -323,7 +323,11 @@ renderKeb(){
   <div id="keb-energy-result"></div>
   `}
   <hr class="divider">
-  <div class="sub-title" style="font-weight:700;color:var(--teal-dark);margin:12px 0">Makronutrien</div>
+  <div class="sub-title" style="font-weight:700;color:var(--teal-dark);margin:12px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Makronutrien
+    <button class="btn btn-ghost btn-sm" id="btn-makro-akg" type="button" style="margin-left:auto">
+      <svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 2 14.4 8.4 21 10.8 14.4 13.2 12 19.6 9.6 13.2 3 10.8 9.6 8.4Z" fill="currentColor"/></svg>
+      Isi Rekomendasi AKG 2019 (sesuai usia &amp; jenis kelamin)</button>
+  </div>
   <div id="keb-makro"></div>
   <hr class="divider">
   <div class="sub-title" style="font-weight:700;color:var(--teal-dark);margin:12px 0">Kebutuhan Zat Gizi Mikro / Lainnya
@@ -357,6 +361,8 @@ renderKeb(){
   this.renderMakro();
   this.renderTambahan();
   document.getElementById("btn-akg").addEventListener("click", () => this.akgModal());
+  const bMakroAkg = document.getElementById("btn-makro-akg");
+  if (bMakroAkg) bMakroAkg.addEventListener("click", () => this.rekomMakroAKG());
   this.updateKebResult();
 },
 
@@ -573,6 +579,30 @@ renderMakro(){
   wire("pr-gkg", e => k.proteinGkg = Calc.num(e.target.value) || 0);
   wire("lm-pct", e => k.lemakPct = Calc.num(e.target.value) || 0);
   this.updateMakroResult();
+},
+
+/* Isi target makronutrien dari AKG 2019 sesuai usia & jenis kelamin pasien
+   (Permenkes 28/2019). Protein dihitung: (g x 4) / energi -> % energi
+   (mode g/kg: g AKG / BB referensi kelompok); lemak: (g x 9) / energi -> %. */
+rekomMakroAKG(){
+  const usia = App.usia();
+  if (!usia || !usia.decimalYears){ UI.toast("Isi tanggal lahir & jenis kelamin pasien (STEP 1) terlebih dahulu"); return; }
+  const gk = Calc.akgGroup(usia.decimalYears, S.pasien.jk);
+  const gObj = (window.AKG2019.groups || []).find(gr => gr.id === gk) || {};
+  const e = Calc.akgGet(gk, "energi"), p = Calc.akgGet(gk, "protein"), l = Calc.akgGet(gk, "lemak");
+  if (!e || !p || !l){ UI.toast("AKG 2019 belum tersedia untuk kelompok usia/jenis kelamin ini"); return; }
+  const k = S.keb;
+  const pPct = Math.round(p * 4 / e * 200) / 2;  /* dibulatkan ke 0,5% */
+  const lPct = Math.round(l * 9 / e * 200) / 2;
+  if (k.proteinMode === "gkg"){
+    k.proteinGkg = Math.round(p / (gObj.bb || 60) * 20) / 20;  /* dibulatkan ke 0,05 g/kg */
+  } else {
+    k.proteinPct = pPct;
+  }
+  k.lemakPct = lPct;
+  this.renderMakro(); this.updateKebResult(); App.save();
+  const jkLbl = S.pasien.jk === "L" ? "laki-laki" : "perempuan";
+  UI.toast(`Rekomendasi AKG 2019 \u2014 ${gObj.label || gk}, ${jkLbl} (P ${p} g \u00b7 L ${l} g \u00b7 energi ${e} kkal): protein ${k.proteinMode === "gkg" ? Calc.fmt(k.proteinGkg) + " g/kg" : Calc.fmt(pPct) + "%"}, lemak ${Calc.fmt(lPct)}%, karbohidrat ${Calc.fmt(100 - pPct - lPct)}% (sisa)`, true);
 },
 
 updateMakroResult(){
@@ -1025,8 +1055,15 @@ updateTTVStatus(){
 renderFisikList(){
   const el = document.getElementById("fisik-list");
   if (!el) return;
+  const isSebut = f => /\(sebutkan\)/i.test(f.label);
   if (!S.fisik.length){ el.innerHTML = `<div class="empty-hint">Belum ada temuan pemeriksaan fisik. Klik <b>+ Tambah Pemeriksaan Fisik</b> (mis. mual; muntah; penurunan asupan makan; oedema/ascites + / \u2013).</div>`; return; }
-  el.innerHTML = `<div class="chips">${S.fisik.map((f, i) => `
+  el.innerHTML = `<div class="chips">${S.fisik.map((f, i) => isSebut(f) ? `
+    <span class="chip pd-text-chip">
+      <span class="chip-code">${UI.esc(f.code)}</span>
+      ${UI.esc(f.label.replace(/\s*\(sebutkan\)/i, ""))}
+      <input type="text" data-fisik-detail="${i}" value="${UI.esc(f.detail || "")}" placeholder="ketik temuan\u2026" autocomplete="off">
+      <button data-fisik-del="${i}" type="button" title="Hapus">\u00d7</button>
+    </span>` : `
     <span class="chip">
       <span class="chip-code">${UI.esc(f.code)}</span>
       ${UI.esc(f.label)}
@@ -1036,6 +1073,13 @@ renderFisikList(){
       </select>
       <button data-fisik-del="${i}" type="button" title="Hapus">\u00d7</button>
     </span>`).join("")}</div>`;
+  /* item (sebutkan): temuan diketik langsung oleh ahli gizi */
+  UI.$$("[data-fisik-detail]", el).forEach(inp => inp.addEventListener("input", e => {
+    const f = S.fisik[+inp.dataset.fisikDetail];
+    f.detail = e.target.value;
+    f.ada = !!e.target.value.trim(); /* terisi = ada temuan */
+    this.autoSummary("fisik"); App.save();
+  }));
   UI.$$("[data-fisik]", el).forEach(sel => sel.addEventListener("change", e => {
     S.fisik[+sel.dataset.fisik].ada = e.target.value === "1";
     this.renderFisikList(); this.autoSummary("fisik"); App.save();
@@ -1064,9 +1108,10 @@ fisikModal(){
         <div class="field"><label>Status</label><select id="pd-manual-ada"><option value="1">Ada (+)</option><option value="0">Tidak (\u2013)</option></select></div>
         <button class="btn btn-outline btn-sm" id="pd-manual-add" type="button" style="height:38px">Tambah</button>
       </div>`,
-    footHTML: `<span style="font-size:.78rem;color:var(--ink-3)">Pilih ada (+) / tidak (\u2013).</span><button class="btn btn-primary btn-sm" id="pd-done" type="button">Selesai</button>`,
+    footHTML: `<span style="font-size:.78rem;color:var(--ink-3)">Item <b>(sebutkan)</b>: klik, lalu ketik temuannya. Gejala umum: pilih ada (+) / tidak (\u2013).</span><button class="btn btn-primary btn-sm" id="pd-done" type="button">Selesai</button>`,
     onOpen: (ov) => {
       const listEl = ov.querySelector("#pd-list");
+      const isSebut = o => /\(sebutkan\)/i.test(o.label);
       const renderList = (filter) => {
         const q = (filter || "").toLowerCase();
         const items = combined.filter(o => !q || o.label.toLowerCase().includes(q) || o.code.toLowerCase().includes(q)).slice(0, 60);
@@ -1077,9 +1122,33 @@ fisikModal(){
         UI.$$("button.search-item", listEl).forEach(b => b.addEventListener("click", () => {
           const o = JSON.parse(b.dataset.o);
           if (S.fisik.some(f => f.label === o.label)){ UI.toast("Temuan sudah ada"); return; }
-          S.fisik.push({ code: o.code, label: o.label, ada: true });
-          UI.toast(o.label + " ditambahkan (+)", true);
-          Assessment.renderFisikList(); Assessment.autoSummary("fisik"); App.save();
+          if (isSebut(o)){
+            /* item (sebutkan): buka baris ketik temuan — bukan pilihan +/- */
+            const next = b.nextElementSibling;
+            if (next && next.classList.contains("pd-detail-row")){ next.querySelector("input").focus(); return; }
+            const row = document.createElement("div");
+            row.className = "pd-detail-row";
+            row.innerHTML = `
+              <input type="text" class="pd-detail-input" placeholder="Sebutkan temuan (mis. ${o.code === "PD-1.1.9" ? "TD 120/80, nadi 88x/menit" : o.code === "PD-1.1.8" ? "kulit kering, bersisik" : "temuan yang dilihat/dipalpasi"})" autocomplete="off">
+              <button class="btn btn-primary btn-sm" type="button">Tambah</button>`;
+            b.insertAdjacentElement("afterend", row);
+            const inp = row.querySelector("input");
+            inp.focus();
+            const tambah = () => {
+              const detail = inp.value.trim();
+              if (!detail){ UI.toast("Ketik temuannya terlebih dahulu"); inp.focus(); return; }
+              S.fisik.push({ code: o.code, label: o.label, detail, ada: true });
+              UI.toast(o.label.replace(/\s*\(sebutkan\)/i, "") + ": " + detail + " \u2014 ditambahkan", true);
+              row.remove();
+              Assessment.renderFisikList(); Assessment.autoSummary("fisik"); App.save();
+            };
+            row.querySelector("button").addEventListener("click", tambah);
+            inp.addEventListener("keydown", e => { if (e.key === "Enter"){ e.preventDefault(); tambah(); } });
+          } else {
+            S.fisik.push({ code: o.code, label: o.label, ada: true });
+            UI.toast(o.label + " ditambahkan (+)", true);
+            Assessment.renderFisikList(); Assessment.autoSummary("fisik"); App.save();
+          }
         }));
       };
       const s = ov.querySelector("#pd-search");
@@ -1475,7 +1544,11 @@ gen_fisik(){
   if (t.nadi !== null) parts.push(`Nadi ${t.nadi} x/menit (${Calc.nadiInterpret(t.nadi, y ?? 30, mo).label}; rujukan ${Calc.nadiInterpret(t.nadi, y ?? 30, mo).ref})`);
   if (t.suhu !== null) parts.push(`Suhu ${Calc.fmt(t.suhu)} \u00b0C (${Calc.suhuInterpret(t.suhu, y ?? 30).label}; rujukan ${Calc.suhuInterpret(t.suhu, y ?? 30).ref})`);
   txt += parts.length ? parts.join(", ") + "." : "TTV belum diisi.";
-  const ada = S.fisik.filter(f => f.ada), tidak = S.fisik.filter(f => !f.ada);
+  const isSebut = f => /\(sebutkan\)/i.test(f.label);
+  const sebut = S.fisik.filter(f => isSebut(f) && f.ada);
+  const ada = S.fisik.filter(f => !isSebut(f) && f.ada);
+  const tidak = S.fisik.filter(f => !isSebut(f) && !f.ada);
+  if (sebut.length) txt += ` Hasil pemeriksaan: ${sebut.map(f => `${f.label.replace(/\s*\(sebutkan\)/i, "")}: ${f.detail}`).join("; ")}.`;
   if (ada.length) txt += ` Temuan fisik terfokus gizi yang ditemukan: ${ada.map(f => `${f.label} (+)`).join(", ")}.`;
   if (tidak.length) txt += ` Temuan negatif: ${tidak.map(f => `${f.label} (\u2013)`).join(", ")}.`;
   if (!S.fisik.length) txt += " Tidak terdapat temuan pemeriksaan fisik tambahan yang diinput.";

@@ -124,7 +124,14 @@ buildHTML(){
     t.nadi !== null ? `<tr><td>Nadi <span class="lbl-code">PD-1.1.9</span></td><td>${t.nadi} x/menit</td><td>${Calc.nadiInterpret(t.nadi, yy ?? 30, mo).label} (rujukan ${Calc.nadiInterpret(t.nadi, yy ?? 30, mo).ref})</td></tr>` : "",
     t.suhu !== null ? `<tr><td>Suhu <span class="lbl-code">PD-1.1.9</span></td><td>${Calc.fmt(t.suhu)} \u00b0C</td><td>${Calc.suhuInterpret(t.suhu, yy ?? 30).label} (rujukan ${Calc.suhuInterpret(t.suhu, yy ?? 30).ref})</td></tr>` : ""
   ].filter(Boolean).join("");
-  const fisikFindings = S.fisik.length ? S.fisik.map(f => `<li><b>${this.esc(f.label)}</b> <span class="lbl-code">${this.esc(f.code)}</span> : ${f.ada ? "Ada (+)" : "Tidak (\u2013)"}</li>`).join("") : "<li>Tidak ada temuan pemeriksaan fisik tambahan yang diinput.</li>";
+  /* item "(sebutkan)": temuan diketik ahli gizi — tampilkan teksnya (bukan +/-) */
+  const isSebut = f => /\(sebutkan\)/i.test(f.label);
+  const fisikFindings = S.fisik.length
+    ? S.fisik.filter(f => !(isSebut(f) && !f.ada)).map(f => isSebut(f)
+        ? `<li><b>${this.esc(f.label.replace(/\s*\(sebutkan\)/i, ""))}</b> <span class="lbl-code">${this.esc(f.code)}</span> : ${this.esc(f.detail || "-")}</li>`
+        : `<li><b>${this.esc(f.label)}</b> <span class="lbl-code">${this.esc(f.code)}</span> : ${f.ada ? "Ada (+)" : "Tidak (\u2013)"}</li>`
+      ).join("") || "<li>Tidak ada temuan pemeriksaan fisik tambahan yang diinput.</li>"
+    : "<li>Tidak ada temuan pemeriksaan fisik tambahan yang diinput.</li>";
 
   /* dietary */
   const dietPart = (label, items, daily) => {
