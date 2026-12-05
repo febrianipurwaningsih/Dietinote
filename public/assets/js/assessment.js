@@ -304,8 +304,8 @@ renderKeb(){
   ` : `
   <div class="sub-title" style="font-weight:700;color:var(--teal-dark);margin-bottom:10px">Energi Utama — Pilih Metode Perhitungan</div>
   <div class="seg blue" id="keb-mode"></div>
-  <div class="keb-menyusui" id="keb-menyusui-wrap" style="${S.antro.hamil ? "display:none;" : ""}">
-    <div class="check-row keb-menyusui-check">
+  <div class="keb-menyusui" id="keb-opsi-wrap">
+    <div class="check-row keb-menyusui-check" id="keb-menyusui-wrap" style="${S.antro.hamil ? "display:none;" : ""}">
       <input type="checkbox" id="keb-menyusui" ${S.antro.menyusui ? "checked" : ""}>
       <label for="keb-menyusui">Pasien Ibu Menyusui</label>
     </div>
@@ -316,6 +316,18 @@ renderKeb(){
         <option value="2" ${S.antro.menyusuiPeriode === "2" ? "selected" : ""}>6 Bulan Kedua</option>
       </select>
     </div>
+    <div class="check-row" id="keb-adj-check" style="flex:0 0 auto">
+      <input type="checkbox" id="keb-adj" ${S.keb.adjEnable ? "checked" : ""}>
+      <label for="keb-adj">Defisit / Surplus Kalori</label>
+    </div>
+    <div id="keb-adj-wrap" style="${S.keb.adjEnable ? "" : "display:none"};flex:1 1 100%;margin-top:2px">
+      <div class="field" style="margin:0;max-width:340px">
+        <label>Penyesuaian Kalori (kkal/hari)</label>
+        <input type="text" id="keb-adj-val" value="${UI.esc(S.keb.adjKalori || "")}" placeholder="mis. -300 atau +300" autocomplete="off">
+      </div>
+      <div class="hint">Cara penulisan: <b>defisit</b> ditulis dengan tanda minus (mis. -300, -250, -500) \u2192 hasil akhir kalori <b>dikurangi</b>; <b>surplus</b> ditulis dengan tanda plus (mis. +300, +500) \u2192 hasil akhir kalori <b>ditambah</b>. Angka tanpa tanda dianggap surplus. Kebutuhan zat gizi lain (protein, lemak, karbohidrat) otomatis mengikuti energi akhir.</div>
+      <div class="hint" id="keb-adj-preview" style="color:var(--teal-dark);font-weight:600"></div>
+    </div>
   </div>
   <div id="keb-mifflin" style="margin-top:12px"></div>
   <div id="keb-perkeni" style="margin-top:12px"></div>
@@ -323,11 +335,7 @@ renderKeb(){
   <div id="keb-energy-result"></div>
   `}
   <hr class="divider">
-  <div class="sub-title" style="font-weight:700;color:var(--teal-dark);margin:12px 0;display:flex;align-items:center;gap:8px;flex-wrap:wrap">Makronutrien
-    <button class="btn btn-ghost btn-sm" id="btn-makro-akg" type="button" style="margin-left:auto">
-      <svg viewBox="0 0 24 24" class="ic" aria-hidden="true"><path d="M12 2 14.4 8.4 21 10.8 14.4 13.2 12 19.6 9.6 13.2 3 10.8 9.6 8.4Z" fill="currentColor"/></svg>
-      Isi Rekomendasi AKG 2019 (sesuai usia &amp; jenis kelamin)</button>
-  </div>
+  <div class="sub-title" style="font-weight:700;color:var(--teal-dark);margin:12px 0">Makronutrien</div>
   <div id="keb-makro"></div>
   <hr class="divider">
   <div class="sub-title" style="font-weight:700;color:var(--teal-dark);margin:12px 0">Kebutuhan Zat Gizi Mikro / Lainnya
@@ -356,13 +364,25 @@ renderKeb(){
       S.antro.menyusuiPeriode = e.target.value;
       this.updateKebResult(); this.autoSummary("antro"); App.save();
     });
+    /* defisit/surplus kalori: ceklis di samping ibu menyusui + input angka bertanda
+       (-300 defisit / +300 surplus) — hasil akhir energi & zat gizi lain mengikuti */
+    const adjCb = document.getElementById("keb-adj");
+    const adjWrap = document.getElementById("keb-adj-wrap");
+    const adjInput = document.getElementById("keb-adj-val");
+    if (adjCb) adjCb.addEventListener("change", e => {
+      S.keb.adjEnable = e.target.checked;
+      if (adjWrap) adjWrap.style.display = S.keb.adjEnable ? "" : "none";
+      this.updateKebResult(); App.save();
+    });
+    if (adjInput) adjInput.addEventListener("input", e => {
+      S.keb.adjKalori = e.target.value;
+      this.updateKebResult(); App.save();
+    });
   }
   this.updateKebVisible();
   this.renderMakro();
   this.renderTambahan();
   document.getElementById("btn-akg").addEventListener("click", () => this.akgModal());
-  const bMakroAkg = document.getElementById("btn-makro-akg");
-  if (bMakroAkg) bMakroAkg.addEventListener("click", () => this.rekomMakroAKG());
   this.updateKebResult();
 },
 
@@ -527,9 +547,13 @@ updateKebResult(){
     const msg = (!anak && S.antro.hamil && (!S.antro.bbSebelumHamil || S.antro.bbSebelumHamil <= 0))
       ? "Centang Pasien Ibu Hamil aktif \u2014 isi BB sebelum hamil untuk menghitung kebutuhan gizi ibu hamil."
       : `Lengkapi data antropometri (BB/TB${anak ? " dan tanggal lahir" : ""}) untuk menghitung kebutuhan energi.`;
-    box.innerHTML = `<div class="warn-note">${msg}</div>`; this.updateMakroResult(); return;
+    box.innerHTML = `<div class="warn-note">${msg}</div>`;
+    const prev0 = document.getElementById("keb-adj-preview");
+    if (prev0 && S.keb.adjEnable) prev0.textContent = "Lengkapi data antropometri untuk melihat efek penyesuaian kalori.";
+    this.updateMakroResult(); return;
   }
   const info = this.hamilMenyusuiInfo();
+  const adjAbsUI = k.adj ? (Number.isInteger(Math.abs(k.adj)) ? Calc.fmtInt(Math.abs(k.adj)) : Calc.fmt(Math.abs(k.adj), 1)) : "";
   box.innerHTML = `
   <div class="result-box">
     <div class="result-grid">
@@ -539,7 +563,15 @@ updateKebResult(){
     </div>
     <div class="formula">${UI.esc(k.rumus)}</div>
     ${info ? `<div class="info-note" style="margin-top:10px"><b>Tambahan ${info.label} (AKG 2019 \u2014 Permenkes 28/2019):</b> energi +${Calc.fmt(info.add.energi, 0)} kkal \u00b7 protein +${Calc.fmt(info.add.protein)} g \u00b7 lemak +${Calc.fmt(info.add.lemak)} g \u00b7 karbohidrat +${Calc.fmt(info.add.karbohidrat)} g</div>` : ""}
+    ${k.adj ? `<div class="info-note" style="margin-top:10px"><b>Penyesuaian defisit/surplus kalori:</b> ${Calc.fmtInt(k.energyTanpaAdj)} ${k.adj > 0 ? "+" : "\u2013"} ${adjAbsUI} = <b>${Calc.fmtInt(k.energy)} kkal/hari</b>. Kebutuhan zat gizi lain mengikuti energi akhir.</div>` : ""}
   </div>`;
+  /* pratinjau efek penyesuaian di bawah kolom angka defisit/surplus */
+  const prev = document.getElementById("keb-adj-preview");
+  if (prev){
+    prev.innerHTML = k.adj
+      ? `Energi: ${Calc.fmtInt(k.energyTanpaAdj)} ${k.adj > 0 ? "+" : "\u2013"} ${adjAbsUI} = <b>${Calc.fmtInt(k.energy)} kkal/hari</b>`
+      : (S.keb.adjEnable ? "Masukkan angka penyesuaian (mis. -300 atau +300 kkal)" : "");
+  }
   this.updateMakroResult();
 },
 
@@ -579,30 +611,6 @@ renderMakro(){
   wire("pr-gkg", e => k.proteinGkg = Calc.num(e.target.value) || 0);
   wire("lm-pct", e => k.lemakPct = Calc.num(e.target.value) || 0);
   this.updateMakroResult();
-},
-
-/* Isi target makronutrien dari AKG 2019 sesuai usia & jenis kelamin pasien
-   (Permenkes 28/2019). Protein dihitung: (g x 4) / energi -> % energi
-   (mode g/kg: g AKG / BB referensi kelompok); lemak: (g x 9) / energi -> %. */
-rekomMakroAKG(){
-  const usia = App.usia();
-  if (!usia || !usia.decimalYears){ UI.toast("Isi tanggal lahir & jenis kelamin pasien (STEP 1) terlebih dahulu"); return; }
-  const gk = Calc.akgGroup(usia.decimalYears, S.pasien.jk);
-  const gObj = (window.AKG2019.groups || []).find(gr => gr.id === gk) || {};
-  const e = Calc.akgGet(gk, "energi"), p = Calc.akgGet(gk, "protein"), l = Calc.akgGet(gk, "lemak");
-  if (!e || !p || !l){ UI.toast("AKG 2019 belum tersedia untuk kelompok usia/jenis kelamin ini"); return; }
-  const k = S.keb;
-  const pPct = Math.round(p * 4 / e * 200) / 2;  /* dibulatkan ke 0,5% */
-  const lPct = Math.round(l * 9 / e * 200) / 2;
-  if (k.proteinMode === "gkg"){
-    k.proteinGkg = Math.round(p / (gObj.bb || 60) * 20) / 20;  /* dibulatkan ke 0,05 g/kg */
-  } else {
-    k.proteinPct = pPct;
-  }
-  k.lemakPct = lPct;
-  this.renderMakro(); this.updateKebResult(); App.save();
-  const jkLbl = S.pasien.jk === "L" ? "laki-laki" : "perempuan";
-  UI.toast(`Rekomendasi AKG 2019 \u2014 ${gObj.label || gk}, ${jkLbl} (P ${p} g \u00b7 L ${l} g \u00b7 energi ${e} kkal): protein ${k.proteinMode === "gkg" ? Calc.fmt(k.proteinGkg) + " g/kg" : Calc.fmt(pPct) + "%"}, lemak ${Calc.fmt(lPct)}%, karbohidrat ${Calc.fmt(100 - pPct - lPct)}% (sisa)`, true);
 },
 
 updateMakroResult(){
@@ -694,8 +702,14 @@ renderTambahan(){
 
 akgModal(){
   const usia = App.usia();
-  const groupKey = usia ? Calc.akgGroup(usia.decimalYears, S.pasien.jk) : "d1929L";
+  const jk = S.pasien.jk;
+  /* kelompok AKG direkomendasikan otomatis dari jenis kelamin & usia pasien
+     (AKG 2019 — Permenkes No. 28 Tahun 2019), mis. laki-laki 29 th ->
+     "Dewasa 19–29 tahun Laki-laki" */
+  const groupKey = usia ? Calc.akgGroup(usia.decimalYears, jk) : "d1929L";
   const g = window.AKG2019.groups.find(x => x.id === groupKey);
+  const genderLabel = g && g.gender === "L" ? " Laki-laki" : g && g.gender === "P" ? " Perempuan" : "";
+  const namaKelompok = (g ? g.label : groupKey) + genderLabel;
   const rowsAll = [];
   for (const cat of ["makro", "vitamin", "mineral"]){
     for (const n of window.AKG2019[cat]){
@@ -704,10 +718,14 @@ akgModal(){
       rowsAll.push(`<tr><td>${UI.esc(n.name)}</td><td class="mono" style="text-align:right">${typeof v === "string" && v.startsWith("+") ? UI.esc(v) : Calc.fmt(v, typeof v < 10 ? 1 : 0)}</td><td>${UI.esc(n.unit)}</td></tr>`);
     }
   }
+  /* keterangan pencocokan: bukti kelompok dipilih dari data pasien yang sudah diisi */
+  const matchNote = usia
+    ? `Kelompok <b>${UI.esc(namaKelompok)}</b> direkomendasikan otomatis sesuai jenis kelamin (${jk === "L" ? "laki-laki" : "perempuan"}) dan usia pasien (${UI.esc(usia.text)}).`
+    : `Tanggal lahir pasien belum diisi \u2014 ditampilkan kelompok default <b>${UI.esc(namaKelompok)}</b>. Lengkapi identitas pasien pada STEP 1 agar kelompok AKG terpilih otomatis.`;
   UI.modal({
-    title: `AKG 2019 \u2014 ${g ? g.label : groupKey} (sesuai usia & jenis kelamin pasien)`,
+    title: `AKG 2019 \u2014 ${UI.esc(namaKelompok)}`,
     wide: true,
-    bodyHTML: `<div class="info-note" style="margin-top:0">Angka Kecukupan Gizi 2019 (Permenkes No. 28 Tahun 2019). Nilai bertanda (+) merupakan tambahan atas kebutuhan dasar.</div>
+    bodyHTML: `<div class="info-note" style="margin-top:0">${matchNote} Angka Kecukupan Gizi 2019 (Permenkes No. 28 Tahun 2019). Nilai bertanda (+) merupakan tambahan atas kebutuhan dasar.</div>
       <div class="tbl-wrap"><table class="tbl"><thead><tr><th>Zat Gizi</th><th style="text-align:right">AKG</th><th>Satuan</th></tr></thead><tbody>${rowsAll.join("")}</tbody></table></div>`,
     footHTML: `<span style="font-size:.78rem;color:var(--ink-3)">Sumber: Permenkes 28/2019</span><button class="btn btn-primary btn-sm" onclick="UI.closeModal()">Tutup</button>`
   });
@@ -730,18 +748,35 @@ hamilMenyusuiInfo(){
   return null;
 },
 
+/* Nilai penyesuaian defisit(-)/surplus(+) kalori dari input bertanda;
+   tanda minus unicode/en-dash dinormalkan, koma desimal diterima,
+   angka tanpa tanda dianggap surplus (positif). */
+adjNilai(){
+  if (!S.keb.adjEnable) return 0;
+  const raw = String(S.keb.adjKalori ?? "").replace(/[\u2212\u2013]/g, "-").replace(/\s+/g, "").replace(",", ".");
+  const v = parseFloat(raw);
+  return isFinite(v) ? v : 0;
+},
+
 kebutuhan(){
   const a = S.antro, usia = App.usia(), jk = S.pasien.jk;
   const usiaTahun = usia ? usia.years : null;
   const k = S.keb;
+  /* penyesuaian defisit/surplus kalori: dijumlahkan ke hasil akhir energi di
+     semua metode; zat gizi lain (% energi) otomatis mengikuti lewat energyNormal */
+  const adj = this.adjNilai();
+  /* tampilan angka penyesuaian: bulat tanpa desimal, pecahan 1 desimal */
+  const adjAbs = adj === 0 ? "" : Number.isInteger(Math.abs(adj)) ? Calc.fmtInt(Math.abs(adj)) : Calc.fmt(Math.abs(adj), 1);
+  const adjTxt = adj === 0 ? "" : `\nPenyesuaian defisit/surplus kalori: ${adj > 0 ? "+" : "\u2212"}${adjAbs} kkal`;
+  const adjTotal = (base, total) => adj === 0 ? "" : `\nEnergi akhir = ${Calc.fmtInt(base)} ${adj > 0 ? "+" : "\u2212"} ${adjAbs} = ${Calc.fmtInt(total)} kkal/hari`;
   if (S.mode === "anak"){
     if (!a.bb || a.bb <= 0 || !usia) return null;
     if (k.metode === "giziburuk"){
       if (!k.gbEnergiPerKg) return null;
-      const energy = Math.round(k.gbEnergiPerKg * a.bb);
+      const energy = Math.round(k.gbEnergiPerKg * a.bb + adj);
       return {
-        metode: "giziburuk", energy, energyNormal: energy, bmr: null, bbUsed: a.bb, bbUsedNote: "BB aktual",
-        rumus: `Gizi buruk rawat jalan:\nEnergi = ${k.gbEnergiPerKg} kkal/kgBB \u00d7 ${Calc.fmt(a.bb)} kg = ${Calc.fmtInt(energy)} kkal/hari\nProtein = ${k.gbProteinPerKg || "-"} g/kgBB \u00d7 ${Calc.fmt(a.bb)} kg = ${k.gbProteinPerKg ? Calc.fmt(k.gbProteinPerKg * a.bb) : "-"} g/hari\nCairan = ${k.gbCairanPerKg || "-"} mL/kgBB \u00d7 ${Calc.fmt(a.bb)} kg = ${k.gbCairanPerKg ? Calc.fmtInt(k.gbCairanPerKg * a.bb) : "-"} mL/hari`,
+        metode: "giziburuk", energy, energyNormal: energy, bmr: null, bbUsed: a.bb, bbUsedNote: "BB aktual", adj, energyTanpaAdj: Math.round(k.gbEnergiPerKg * a.bb),
+        rumus: `Gizi buruk rawat jalan:\nEnergi = ${k.gbEnergiPerKg} kkal/kgBB \u00d7 ${Calc.fmt(a.bb)} kg = ${Calc.fmtInt(Math.round(k.gbEnergiPerKg * a.bb))} kkal/hari\nProtein = ${k.gbProteinPerKg || "-"} g/kgBB \u00d7 ${Calc.fmt(a.bb)} kg = ${k.gbProteinPerKg ? Calc.fmt(k.gbProteinPerKg * a.bb) : "-"} g/hari\nCairan = ${k.gbCairanPerKg || "-"} mL/kgBB \u00d7 ${Calc.fmt(a.bb)} kg = ${k.gbCairanPerKg ? Calc.fmtInt(k.gbCairanPerKg * a.bb) : "-"} mL/hari${adjTxt}${adjTotal(Math.round(k.gbEnergiPerKg * a.bb), energy)}`,
         proteinGkg: k.gbProteinPerKg, cairan: k.gbCairanPerKg ? Math.round(k.gbCairanPerKg * a.bb) : null
       };
     }
@@ -749,8 +784,8 @@ kebutuhan(){
     const eer = Calc.eerAnak(usia.totalMonths, a.bb, a.tb, jk, k.eerAF);
     if (!eer) return null;
     return {
-      metode: "eer", energy: Math.round(eer.val), energyNormal: Math.round(eer.val), bmr: null, bbUsed: a.bb, bbUsedNote: "BB aktual",
-      rumus: `${eer.rumus}\nEER = ${Calc.fmtInt(Math.round(eer.val))} kkal/hari`
+      metode: "eer", energy: Math.round(eer.val + adj), energyNormal: Math.round(eer.val + adj), bmr: null, bbUsed: a.bb, bbUsedNote: "BB aktual", adj, energyTanpaAdj: Math.round(eer.val),
+      rumus: `${eer.rumus}\nEER = ${Calc.fmtInt(Math.round(eer.val))} kkal/hari${adjTxt}${adjTotal(Math.round(eer.val), Math.round(eer.val + adj))}`
     };
   }
   /* dewasa */
@@ -770,10 +805,10 @@ kebutuhan(){
   if (k.metode === "mifflin"){
     const bmr = Calc.mifflin(bbUsed, a.tb, usiaTahun, jk);
     const tee = Math.round(bmr * (k.act || 1.2) * (k.stress || 1));
-    const energy = tee + tambahanE;
+    const energy = Math.round(tee + tambahanE + adj);
     return {
-      metode: "mifflin", energy, energyNormal: tee, bmr: Math.round(bmr), bbUsed, bbUsedNote, bmrLabel: "BMR (Mifflin-St. Jeor)",
-      rumus: `BMR (Mifflin-St. Jeor, ${jk === "L" ? "Laki-laki" : "Perempuan"}${a.hamil ? ", BB aktual sebelum hamil" : ""}):\n${jk === "L" ? `(10 \u00d7 BB) + (6,25 \u00d7 TB) \u2013 (5 \u00d7 U) + 5 = (10 \u00d7 ${Calc.fmt(bbUsed)}) + (6,25 \u00d7 ${a.tb}) \u2013 (5 \u00d7 ${usiaTahun}) + 5` : `(10 \u00d7 BB) + (6,25 \u00d7 TB) \u2013 (5 \u00d7 U) \u2013 161 = (10 \u00d7 ${Calc.fmt(bbUsed)}) + (6,25 \u00d7 ${a.tb}) \u2013 (5 \u00d7 ${usiaTahun}) \u2013 161`} = ${Calc.fmtInt(Math.round(bmr))} kkal\nTEE = BMR \u00d7 Faktor Aktivitas \u00d7 Faktor Stres = ${Calc.fmtInt(Math.round(bmr))} \u00d7 ${k.act || 1.2} \u00d7 ${k.stress || 1} = ${Calc.fmtInt(tee)} kkal${tambahanE ? `\nTambahan energi ${info.label} (AKG 2019): +${tambahanE} kkal\nTotal energi = ${Calc.fmtInt(tee)} + ${tambahanE} = ${Calc.fmtInt(energy)} kkal/hari` : ""}`
+      metode: "mifflin", energy, energyNormal: Math.round(tee + adj), bmr: Math.round(bmr), bbUsed, bbUsedNote, bmrLabel: "BMR (Mifflin-St. Jeor)", adj, energyTanpaAdj: Math.round(tee + tambahanE),
+      rumus: `BMR (Mifflin-St. Jeor, ${jk === "L" ? "Laki-laki" : "Perempuan"}${a.hamil ? ", BB aktual sebelum hamil" : ""}):\n${jk === "L" ? `(10 \u00d7 BB) + (6,25 \u00d7 TB) \u2013 (5 \u00d7 U) + 5 = (10 \u00d7 ${Calc.fmt(bbUsed)}) + (6,25 \u00d7 ${a.tb}) \u2013 (5 \u00d7 ${usiaTahun}) + 5` : `(10 \u00d7 BB) + (6,25 \u00d7 TB) \u2013 (5 \u00d7 U) \u2013 161 = (10 \u00d7 ${Calc.fmt(bbUsed)}) + (6,25 \u00d7 ${a.tb}) \u2013 (5 \u00d7 ${usiaTahun}) \u2013 161`} = ${Calc.fmtInt(Math.round(bmr))} kkal\nTEE = BMR \u00d7 Faktor Aktivitas \u00d7 Faktor Stres = ${Calc.fmtInt(Math.round(bmr))} \u00d7 ${k.act || 1.2} \u00d7 ${k.stress || 1} = ${Calc.fmtInt(tee)} kkal${tambahanE ? `\nTambahan energi ${info.label} (AKG 2019): +${tambahanE} kkal` : ""}${adjTxt}${(tambahanE || adj) ? `\nEnergi akhir = ${Calc.fmtInt(tee)}${tambahanE ? " + " + Calc.fmtInt(tambahanE) : ""}${adj ? " " + (adj > 0 ? "+" : "\u2212") + " " + adjAbs : ""} = ${Calc.fmtInt(energy)} kkal/hari` : ""}`
     };
   }
   if (k.metode === "perkeni"){
@@ -781,19 +816,20 @@ kebutuhan(){
     const bt = k.bodyType === "custom" ? (k.bodyTypePct || 0) : (k.bodyType || 0);
     const p = Calc.perkeni(bbUsed, jk, umurKey, k.perkeniAkt, bt, k.stresMet);
     const u = Calc.perkeniUmur[umurKey], act = Calc.perkeniAktivitas[k.perkeniAkt];
-    const energy = p.energy + tambahanE;
+    const energy = Math.round(p.energy + tambahanE + adj);
     return {
-      metode: "perkeni", energy, energyNormal: p.energy, bmr: p.bmr, bbUsed, bbUsedNote, bmrLabel: "BMR (PERKENI 2015)",
-      rumus: `PERKENI 2015:\nBMR = ${jk === "L" ? "30" : "25"} kkal/kg \u00d7 ${Calc.fmt(bbUsed)} kg = ${Calc.fmtInt(p.bmr)} kkal\nKoreksi umur: \u2013${u.pct}% \u00d7 ${Calc.fmtInt(p.bmr)} = ${p.ageCorr}\nKoreksi aktivitas (${act.label}): +${act.pct}% \u00d7 ${Calc.fmtInt(p.bmr)} = +${p.actCorr}${p.btPct ? `\nKoreksi body type (${p.btPct > 0 ? "+" : ""}${p.btPct}%): ${p.btCorr > 0 ? "+" : ""}${p.btCorr}` : ""}${p.stPct ? `\nKoreksi stres metabolik (+${p.stPct}%): +${p.stCorr}` : ""}\nEnergi = ${p.bmr}${p.ageCorr ? " " + (p.ageCorr > 0 ? "+" : "") + p.ageCorr : ""} +${p.actCorr}${p.btPct ? " " + (p.btCorr > 0 ? "+" : "") + p.btCorr : ""}${p.stPct ? " +" + p.stCorr : ""} = ${Calc.fmtInt(p.energy)} kkal${tambahanE ? `\nTambahan energi ${info.label} (AKG 2019): +${tambahanE} kkal\nTotal energi = ${Calc.fmtInt(p.energy)} + ${tambahanE} = ${Calc.fmtInt(energy)} kkal/hari` : ""}`
+      metode: "perkeni", energy, energyNormal: Math.round(p.energy + adj), bmr: p.bmr, bbUsed, bbUsedNote, bmrLabel: "BMR (PERKENI 2015)", adj, energyTanpaAdj: Math.round(p.energy + tambahanE),
+      rumus: `PERKENI 2015:\nBMR = ${jk === "L" ? "30" : "25"} kkal/kg \u00d7 ${Calc.fmt(bbUsed)} kg = ${Calc.fmtInt(p.bmr)} kkal\nKoreksi umur: \u2013${u.pct}% \u00d7 ${Calc.fmtInt(p.bmr)} = ${p.ageCorr}\nKoreksi aktivitas (${act.label}): +${act.pct}% \u00d7 ${Calc.fmtInt(p.bmr)} = +${p.actCorr}${p.btPct ? `\nKoreksi body type (${p.btPct > 0 ? "+" : ""}${p.btPct}%): ${p.btCorr > 0 ? "+" : ""}${p.btCorr}` : ""}${p.stPct ? `\nKoreksi stres metabolik (+${p.stPct}%): +${p.stCorr}` : ""}\nEnergi = ${p.bmr}${p.ageCorr ? " " + (p.ageCorr > 0 ? "+" : "") + p.ageCorr : ""} +${p.actCorr}${p.btPct ? " " + (p.btCorr > 0 ? "+" : "") + p.btCorr : ""}${p.stPct ? " +" + p.stCorr : ""} = ${Calc.fmtInt(p.energy)} kkal${tambahanE ? `\nTambahan energi ${info.label} (AKG 2019): +${tambahanE} kkal` : ""}${adjTxt}${(tambahanE || adj) ? `\nEnergi akhir = ${Calc.fmtInt(p.energy)}${tambahanE ? " + " + Calc.fmtInt(tambahanE) : ""}${adj ? " " + (adj > 0 ? "+" : "\u2212") + " " + adjAbs : ""} = ${Calc.fmtInt(energy)} kkal/hari` : ""}`
     };
   }
   if (k.metode === "ginjal"){
     const g = Calc.ginjal.find(x => x.id === k.ginjalKey) || Calc.ginjal[0];
-    const energyNormal = Math.round(g.kkalPerKg * bbUsed);
-    const energy = energyNormal + tambahanE;
+    const base = Math.round(g.kkalPerKg * bbUsed);
+    const energyNormal = Math.round(base + adj);
+    const energy = Math.round(base + tambahanE + adj);
     return {
-      metode: "ginjal", energy, energyNormal, bmr: null, bbUsed, bbUsedNote, bmrLabel: null,
-      rumus: `Gagal Ginjal (PERNEFRI) \u2014 ${g.label}:\nEnergi = ${Calc.fmt(g.kkalPerKg)} kkal/kg \u00d7 ${Calc.fmt(bbUsed)} kg = ${Calc.fmtInt(Math.round(g.kkalPerKg * bbUsed))} kkal${tambahanE ? `\nTambahan energi ${info.label} (AKG 2019): +${tambahanE} kkal\nTotal energi = ${Calc.fmtInt(Math.round(g.kkalPerKg * bbUsed))} + ${tambahanE} = ${Calc.fmtInt(energy)} kkal/hari` : ""}`
+      metode: "ginjal", energy, energyNormal, bmr: null, bbUsed, bbUsedNote, bmrLabel: null, adj, energyTanpaAdj: Math.round(base + tambahanE),
+      rumus: `Gagal Ginjal (PERNEFRI) \u2014 ${g.label}:\nEnergi = ${Calc.fmt(g.kkalPerKg)} kkal/kg \u00d7 ${Calc.fmt(bbUsed)} kg = ${Calc.fmtInt(base)} kkal${tambahanE ? `\nTambahan energi ${info.label} (AKG 2019): +${tambahanE} kkal` : ""}${adjTxt}${(tambahanE || adj) ? `\nEnergi akhir = ${Calc.fmtInt(base)}${tambahanE ? " + " + Calc.fmtInt(tambahanE) : ""}${adj ? " " + (adj > 0 ? "+" : "\u2212") + " " + adjAbs : ""} = ${Calc.fmtInt(energy)} kkal/hari` : ""}`
     };
   }
   return null;

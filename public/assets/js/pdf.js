@@ -263,6 +263,10 @@ buildHTML(){
     if (imt !== null && !S.antro.hamil) lines.push(`<b>IMT</b> = ${S.antro.bb} \u00f7 (${S.antro.tb / 100})\u00b2 = ${Calc.fmt(imt)} kg/m\u00b2 (${Calc.imtClassify(imt).label})`);
     lines.push(`<b>Energi:</b><span class="f">${this.nl2br(keb.rumus)}</span>`);
     lines.push(`<b>Energi total (kebutuhan saat ini): ${Calc.fmtInt(keb.energy)} kkal/hari</b>`);
+    if (keb.adj){
+      const aAbs = Number.isInteger(Math.abs(keb.adj)) ? Calc.fmtInt(Math.abs(keb.adj)) : Calc.fmt(Math.abs(keb.adj), 1);
+      lines.push(`<b>Penyesuaian defisit/surplus kalori:</b> <span class="f">${Calc.fmtInt(keb.energyTanpaAdj)} ${keb.adj > 0 ? "+" : "\u2013"} ${aAbs} = ${Calc.fmtInt(keb.energy)} kkal/hari</span> \u2014 kebutuhan zat gizi lain mengikuti energi akhir.`);
+    }
     if (info){
       lines.push(`<b>Tambahan ${info.label} (AKG 2019 \u2014 Permenkes 28/2019):</b> <span class="f">energi +${Calc.fmt(info.add.energi, 0)} kkal; protein +${Calc.fmt(info.add.protein)} g; lemak +${Calc.fmt(info.add.lemak)} g; karbohidrat +${Calc.fmt(info.add.karbohidrat)} g</span>`);
     }

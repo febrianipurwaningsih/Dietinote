@@ -37,6 +37,7 @@ defaultState(mode){
       eerAF: 1.0, giziBurukUsed: false,
       gbEnergiPerKg: 200, gbProteinPerKg: 5, gbCairanPerKg: 170,
       proteinMode: "pct", proteinPct: 15, proteinGkg: 0.8, lemakPct: 30,
+      adjEnable: false, adjKalori: "",
       tambahan: []
     },
     biokimia: [],
