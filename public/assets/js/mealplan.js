@@ -1,7 +1,8 @@
 /* =====================================================================
    Dietinote — mealplan.js
    STEP 7: Pembagian Menu Sehari (Meal Plan)
-   Template rekomendasi: data-mealplan.js (17 tingkat kalori, bahan TKPI 2019).
+   Template rekomendasi: data-mealplan.js (dewasa 17 tingkat 1000-2800 kkal; anak 24 tingkat
+   500-2800 kkal — menu khusus anak 500-1300, bahan TKPI 2019).
    Nilai gizi dihitung real-time: (Berat / 100) x nilai TKPI 2019 per 100 g.
    Integrasi: jenis diet otomatis dari Preskripsi Diet (Step 6), kebutuhan
    gizi dari perhitungan Assessment (Step 2), cetak/unduh via pdf.js.
@@ -146,11 +147,26 @@ rekomendasiJenis(jenis){
   return "";
 },
 
+/* ---------- tingkat kalori & template sesuai mode pasien ----------
+   Dewasa: 17 tingkat 1000-2800 kkal. Anak: menu khusus anak 500-1300 kkal
+   (nasi tim/nasi, telur, ayam, ikan, tahu, sayur, buah, susu) + tingkat
+   1400-2800 memakai template dewasa (remaja). */
+levelsFor(){
+  const db = window.MEALPLAN_DB;
+  return (S.mode === "anak" && db.anak) ? db.anak.levels : db.levels;
+},
+menuFor(level){
+  const db = window.MEALPLAN_DB;
+  const key = String(level);
+  if (S.mode === "anak" && db.anak && db.anak.menus[key]) return db.anak.menus[key];
+  return db.menus[key] || null;
+},
+
 /* ---------- rekomendasi tingkat kalori terdekat ---------- */
 rekomendasiKalori(){
   const k = (typeof Assessment !== "undefined" && Assessment.kebutuhan()) ? Assessment.kebutuhan() : null;
   if (!k || !k.energy) return { level: null, energy: null };
-  const levels = window.MEALPLAN_DB.levels;
+  const levels = this.levelsFor();
   let best = levels[0];
   for (const lv of levels) if (Math.abs(lv - k.energy) < Math.abs(best - k.energy)) best = lv;
   return { level: best, energy: k.energy };
@@ -200,6 +216,7 @@ totals(){
 render(){
   const root = document.getElementById("step-7");
   const mp = S.mealplan;
+  const lvList = this.levelsFor();
   root.innerHTML = `
   <div class="card">
     <div class="card-title"><span class="code">STEP 7</span> Pembagian Menu Sehari (Meal Plan)</div>
@@ -209,7 +226,7 @@ render(){
         <input type="text" id="mp-jenis" value="${UI.esc(mp.jenis || "")}" placeholder="mis. Diet DM (Tepat Jadwal, Jumlah, dan Jenis)" autocomplete="off">
       </div>
       <div class="field">
-        <label>Target Kalori (17 tingkat: 1000\u20132800 kkal)</label>
+        <label>Target Kalori (${lvList.length} tingkat: ${lvList[0]}\u2013${lvList[lvList.length - 1]} kkal)</label>
         <div class="mp-levels" id="mp-levels"></div>
         <div class="hint" id="mp-rekom-hint"></div>
       </div>
@@ -245,7 +262,7 @@ refreshRekom(){
   const hintEl = document.getElementById("mp-rekom-hint");
   const mp = S.mealplan;
   const rec = this.rekomendasiKalori();
-  const levels = window.MEALPLAN_DB.levels;
+  const levels = this.levelsFor();
   levelsEl.innerHTML = levels.map(lv => `
     <button type="button" class="mp-level${mp.kalori === lv ? " on" : ""}${rec.level === lv ? " rec" : ""}" data-mp-level="${lv}">
       ${lv}${rec.level === lv ? " \u2605" : ""}
@@ -261,7 +278,7 @@ refreshRekom(){
 _renderBatasan(){
   const el = document.getElementById("mp-batasan");
   if (!el) return;
-  const tpl = S.mealplan.kalori ? window.MEALPLAN_DB.menus[String(S.mealplan.kalori)] : null;
+  const tpl = S.mealplan.kalori ? this.menuFor(S.mealplan.kalori) : null;
   if (tpl && tpl.batasan){
     el.style.display = "";
     el.innerHTML = `<b>${UI.esc(tpl.nama)}.</b> ${UI.esc(tpl.batasan)}`;
@@ -270,7 +287,7 @@ _renderBatasan(){
 
 /* ---------- muat template tingkat kalori ke state (deep copy) ---------- */
 loadLevel(level){
-  const tpl = window.MEALPLAN_DB.menus[String(level)];
+  const tpl = this.menuFor(level);
   if (!tpl) return;
   S.mealplan.kalori = level;
   S.mealplan.times = tpl.times.map(t => ({
@@ -550,9 +567,9 @@ _renderRingkasan(){
   <div class="tbl-wrap"><table class="tbl">
     <thead><tr><th style="width:22%"></th><th>Energi</th><th>Protein</th><th>Lemak</th><th>Karbohidrat</th><th>Serat</th></tr></thead>
     <tbody>
-    ${row("Total Asupan Sehari", "hasil meal plan di atas", [tot.e, tot.p, tot.l, tot.kh, tot.s],
+    ${row("Total Asupan Sehari", "", [tot.e, tot.p, tot.l, tot.kh, tot.s],
       [pct(tot.e, kb && kb.e), pct(tot.p, kb && kb.p), pct(tot.l, kb && kb.l), pct(tot.kh, kb && kb.kh), pct(tot.s, kb && kb.s)])}
-    ${kb ? row("Kebutuhan Gizi Pasien", kb.s !== null ? "perhitungan STEP 2; serat: AKG 2019 (usia & jenis kelamin)" : "perhitungan STEP 2",
+    ${kb ? row("Kebutuhan Gizi Pasien", "",
       [kb.e, kb.p, kb.l, kb.kh, kb.s], [null, null, null, null, null]) : ""}
     ${kb ? row("Selisih (asupan \u2013 kebutuhan)", "",
       [tot.e - kb.e, kb.p !== null ? tot.p - kb.p : null, kb.l !== null ? tot.l - kb.l : null, kb.kh !== null ? tot.kh - kb.kh : null, kb.s !== null ? tot.s - kb.s : null],
@@ -619,9 +636,9 @@ toDocHTML(){
   }).join("");
 
   const cmpRows = `
-    <tr><td class="k">Total Asupan Sehari (hasil meal plan)</td>
+    <tr><td class="k">Total Asupan Sehari</td>
       <td class="mono">${fmt(tot.e)} kkal</td><td class="mono">${fmt(tot.p)} g</td><td class="mono">${fmt(tot.l)} g</td><td class="mono">${fmt(tot.kh)} g</td><td class="mono">${fmt(tot.s)} g</td></tr>
-    ${kb ? `<tr><td class="k">Kebutuhan Gizi Pasien (perhitungan)${kb.s !== null ? " \u2014 serat: AKG 2019" : ""}</td>
+    ${kb ? `<tr><td class="k">Kebutuhan Gizi Pasien</td>
       <td class="mono">${fmt(kb.e)} kkal</td><td class="mono">${kb.p !== null ? fmt(kb.p) + " g" : "-"}</td>
       <td class="mono">${kb.l !== null ? fmt(kb.l) + " g" : "-"}</td><td class="mono">${kb.kh !== null ? fmt(kb.kh) + " g" : "-"}</td>
       <td class="mono">${kb.s !== null ? fmt(kb.s) + " g" : "-"}</td></tr>

@@ -142,7 +142,7 @@ const Charts = {
     if (!useRecumbent && position === "telentang") d = tb - 0.7;
     const charts = [];
     charts.push({ key: "BB/U", title: "Berat Badan menurut Umur (BB/U)", point: bb !== null && m >= 0 && m <= 60 ? { x: m, y: bb } : null, zText: this._zText("BB/U", sex, m, bb) });
-    charts.push({ key: useRecumbent ? "PB/U" : "TB/U", title: (useRecumbent ? "Panjang" : "Tinggi") + " Badan menurut Umur (" + (useRecumbent ? "PB/U" : "TB/U") + ")", point: tb !== null && m >= 0 && m <= 60 ? { x: m, y: d } : null, zText: this._zText(useRecumbent ? "PB/U" : "TB/U", sex, m, d) });
+    charts.push({ key: useRecumbent ? "PB/U" : "TB/U", title: (useRecumbent ? "Panjang" : "Tinggi") + " Badan menurut Umur (" + (useRecumbent ? "PB/U" : "TB/U") + ")", point: tb !== null && m >= 0 && m <= 60 ? { x: m, y: d } : null, zText: this._zText(useRecumbent ? "PB/U" : "TB/U", sex, m, null, d) });
     charts.push({ key: useRecumbent ? "BB/PB" : "BB/TB", title: "Berat Badan menurut " + (useRecumbent ? "Panjang" : "Tinggi") + " Badan (" + (useRecumbent ? "BB/PB" : "BB/TB") + ")", point: bb !== null && d !== null ? { x: d, y: bb } : null, zText: this._zText(useRecumbent ? "BB/PB" : "BB/TB", sex, m, bb, d, hasEdema) });
     const imt = bb !== null && d !== null ? bb / Math.pow(d / 100, 2) : null;
     charts.push({ key: "IMT/U", title: "Indeks Massa Tubuh menurut Umur (IMT/U)", point: imt !== null ? { x: m > 60 ? Calc.r2(m / 12) : m, y: imt } : null, zText: this._zText("IMT/U", sex, m, null, d, false, imt) });
