@@ -265,7 +265,7 @@ buildHTML(){
     lines.push(`<b>Energi total (kebutuhan saat ini): ${Calc.fmtInt(keb.energy)} kkal/hari</b>`);
     if (keb.adj){
       const aAbs = Number.isInteger(Math.abs(keb.adj)) ? Calc.fmtInt(Math.abs(keb.adj)) : Calc.fmt(Math.abs(keb.adj), 1);
-      lines.push(`<b>Penyesuaian defisit/surplus kalori:</b> <span class="f">${Calc.fmtInt(keb.energyTanpaAdj)} ${keb.adj > 0 ? "+" : "\u2013"} ${aAbs} = ${Calc.fmtInt(keb.energy)} kkal/hari</span> \u2014 kebutuhan zat gizi lain mengikuti energi akhir.`);
+      lines.push(`<b>${keb.adj < 0 ? "Defisit" : "Surplus"} kalori:</b> <span class="f">${Calc.fmtInt(keb.energyTanpaAdj)} ${keb.adj > 0 ? "+" : "\u2212"} ${aAbs} = ${Calc.fmtInt(keb.energy)} kkal/hari</span> \u2014 kebutuhan zat gizi lain mengikuti energi akhir.`);
     }
     if (info){
       lines.push(`<b>Tambahan ${info.label} (AKG 2019 \u2014 Permenkes 28/2019):</b> <span class="f">energi +${Calc.fmt(info.add.energi, 0)} kkal; protein +${Calc.fmt(info.add.protein)} g; lemak +${Calc.fmt(info.add.lemak)} g; karbohidrat +${Calc.fmt(info.add.karbohidrat)} g</span>`);

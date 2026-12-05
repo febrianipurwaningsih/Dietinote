@@ -316,16 +316,20 @@ renderKeb(){
         <option value="2" ${S.antro.menyusuiPeriode === "2" ? "selected" : ""}>6 Bulan Kedua</option>
       </select>
     </div>
-    <div class="check-row" id="keb-adj-check" style="flex:0 0 auto">
-      <input type="checkbox" id="keb-adj" ${S.keb.adjEnable ? "checked" : ""}>
-      <label for="keb-adj">Defisit / Surplus Kalori</label>
+    <div class="check-row" id="keb-def-check" style="flex:0 0 auto">
+      <input type="checkbox" id="keb-def" ${S.keb.adjMode === "defisit" ? "checked" : ""}>
+      <label for="keb-def">Defisit Kalori</label>
     </div>
-    <div id="keb-adj-wrap" style="${S.keb.adjEnable ? "" : "display:none"};flex:1 1 100%;margin-top:2px">
+    <div class="check-row" id="keb-sur-check" style="flex:0 0 auto">
+      <input type="checkbox" id="keb-sur" ${S.keb.adjMode === "surplus" ? "checked" : ""}>
+      <label for="keb-sur">Surplus Kalori</label>
+    </div>
+    <div id="keb-adj-wrap" style="${S.keb.adjMode ? "" : "display:none"};flex:1 1 100%;margin-top:2px">
       <div class="field" style="margin:0;max-width:340px">
-        <label>Penyesuaian Kalori (kkal/hari)</label>
-        <input type="text" id="keb-adj-val" value="${UI.esc(S.keb.adjKalori || "")}" placeholder="mis. -300 atau +300" autocomplete="off">
+        <label id="keb-adj-label">${S.keb.adjMode === "surplus" ? "Jumlah Surplus Kalori (kkal/hari)" : "Jumlah Defisit Kalori (kkal/hari)"}</label>
+        <input type="number" min="0" step="any" inputmode="decimal" id="keb-adj-val" value="${UI.esc((S.keb.adjKalori || "").replace(/[-+\u2212\u2013\s]/g, ""))}" placeholder="mis. 300">
       </div>
-      <div class="hint">Cara penulisan: <b>defisit</b> ditulis dengan tanda minus (mis. -300, -250, -500) \u2192 hasil akhir kalori <b>dikurangi</b>; <b>surplus</b> ditulis dengan tanda plus (mis. +300, +500) \u2192 hasil akhir kalori <b>ditambah</b>. Angka tanpa tanda dianggap surplus. Kebutuhan zat gizi lain (protein, lemak, karbohidrat) otomatis mengikuti energi akhir.</div>
+      <div class="hint" id="keb-adj-hint">${S.keb.adjMode === "surplus" ? "Cukup tulis angka (mis. 300) \u2014 energi akhir otomatis ditambah; zat gizi lain mengikuti." : "Cukup tulis angka (mis. 300) \u2014 energi akhir otomatis dikurangi; zat gizi lain mengikuti."}</div>
       <div class="hint" id="keb-adj-preview" style="color:var(--teal-dark);font-weight:600"></div>
     </div>
   </div>
@@ -364,16 +368,28 @@ renderKeb(){
       S.antro.menyusuiPeriode = e.target.value;
       this.updateKebResult(); this.autoSummary("antro"); App.save();
     });
-    /* defisit/surplus kalori: ceklis di samping ibu menyusui + input angka bertanda
-       (-300 defisit / +300 surplus) — hasil akhir energi & zat gizi lain mengikuti */
-    const adjCb = document.getElementById("keb-adj");
+    /* defisit/surplus kalori: dua ceklis terpisah (saling eksklusif) di samping
+       ibu menyusui — input cukup angka; defisit mengurangi energi, surplus menambah.
+       Zat gizi lain (protein, lemak, karbohidrat) otomatis mengikuti energi akhir. */
+    const defCb = document.getElementById("keb-def");
+    const surCb = document.getElementById("keb-sur");
     const adjWrap = document.getElementById("keb-adj-wrap");
     const adjInput = document.getElementById("keb-adj-val");
-    if (adjCb) adjCb.addEventListener("change", e => {
-      S.keb.adjEnable = e.target.checked;
-      if (adjWrap) adjWrap.style.display = S.keb.adjEnable ? "" : "none";
+    const adjLabel = document.getElementById("keb-adj-label");
+    const adjHint = document.getElementById("keb-adj-hint");
+    const setAdjMode = mode => {
+      S.keb.adjMode = mode;
+      if (defCb) defCb.checked = mode === "defisit";
+      if (surCb) surCb.checked = mode === "surplus";
+      if (adjWrap) adjWrap.style.display = mode ? "" : "none";
+      if (adjLabel) adjLabel.textContent = mode === "surplus" ? "Jumlah Surplus Kalori (kkal/hari)" : "Jumlah Defisit Kalori (kkal/hari)";
+      if (adjHint) adjHint.textContent = mode === "surplus"
+        ? "Cukup tulis angka (mis. 300) \u2014 energi akhir otomatis ditambah; zat gizi lain mengikuti."
+        : "Cukup tulis angka (mis. 300) \u2014 energi akhir otomatis dikurangi; zat gizi lain mengikuti.";
       this.updateKebResult(); App.save();
-    });
+    };
+    if (defCb) defCb.addEventListener("change", e => setAdjMode(e.target.checked ? "defisit" : ""));
+    if (surCb) surCb.addEventListener("change", e => setAdjMode(e.target.checked ? "surplus" : ""));
     if (adjInput) adjInput.addEventListener("input", e => {
       S.keb.adjKalori = e.target.value;
       this.updateKebResult(); App.save();
@@ -549,7 +565,7 @@ updateKebResult(){
       : `Lengkapi data antropometri (BB/TB${anak ? " dan tanggal lahir" : ""}) untuk menghitung kebutuhan energi.`;
     box.innerHTML = `<div class="warn-note">${msg}</div>`;
     const prev0 = document.getElementById("keb-adj-preview");
-    if (prev0 && S.keb.adjEnable) prev0.textContent = "Lengkapi data antropometri untuk melihat efek penyesuaian kalori.";
+    if (prev0 && S.keb.adjMode) prev0.textContent = "Lengkapi data antropometri untuk melihat efek penyesuaian kalori.";
     this.updateMakroResult(); return;
   }
   const info = this.hamilMenyusuiInfo();
@@ -563,14 +579,14 @@ updateKebResult(){
     </div>
     <div class="formula">${UI.esc(k.rumus)}</div>
     ${info ? `<div class="info-note" style="margin-top:10px"><b>Tambahan ${info.label} (AKG 2019 \u2014 Permenkes 28/2019):</b> energi +${Calc.fmt(info.add.energi, 0)} kkal \u00b7 protein +${Calc.fmt(info.add.protein)} g \u00b7 lemak +${Calc.fmt(info.add.lemak)} g \u00b7 karbohidrat +${Calc.fmt(info.add.karbohidrat)} g</div>` : ""}
-    ${k.adj ? `<div class="info-note" style="margin-top:10px"><b>Penyesuaian defisit/surplus kalori:</b> ${Calc.fmtInt(k.energyTanpaAdj)} ${k.adj > 0 ? "+" : "\u2013"} ${adjAbsUI} = <b>${Calc.fmtInt(k.energy)} kkal/hari</b>. Kebutuhan zat gizi lain mengikuti energi akhir.</div>` : ""}
+    ${k.adj ? `<div class="info-note" style="margin-top:10px"><b>${k.adj < 0 ? "Defisit" : "Surplus"} kalori:</b> ${Calc.fmtInt(k.energyTanpaAdj)} ${k.adj > 0 ? "+" : "\u2212"} ${adjAbsUI} = <b>${Calc.fmtInt(k.energy)} kkal/hari</b>. Kebutuhan zat gizi lain mengikuti energi akhir.</div>` : ""}
   </div>`;
   /* pratinjau efek penyesuaian di bawah kolom angka defisit/surplus */
   const prev = document.getElementById("keb-adj-preview");
   if (prev){
     prev.innerHTML = k.adj
-      ? `Energi: ${Calc.fmtInt(k.energyTanpaAdj)} ${k.adj > 0 ? "+" : "\u2013"} ${adjAbsUI} = <b>${Calc.fmtInt(k.energy)} kkal/hari</b>`
-      : (S.keb.adjEnable ? "Masukkan angka penyesuaian (mis. -300 atau +300 kkal)" : "");
+      ? `Energi: ${Calc.fmtInt(k.energyTanpaAdj)} ${k.adj > 0 ? "+" : "\u2212"} ${adjAbsUI} = <b>${Calc.fmtInt(k.energy)} kkal/hari</b>`
+      : (S.keb.adjMode ? `Masukkan jumlah ${S.keb.adjMode === "surplus" ? "surplus" : "defisit"} kalori (mis. 300 kkal)` : "");
   }
   this.updateMakroResult();
 },
@@ -748,14 +764,16 @@ hamilMenyusuiInfo(){
   return null;
 },
 
-/* Nilai penyesuaian defisit(-)/surplus(+) kalori dari input bertanda;
-   tanda minus unicode/en-dash dinormalkan, koma desimal diterima,
-   angka tanpa tanda dianggap surplus (positif). */
+/* Jumlah penyesuaian kalori dari dua ceklis terpisah: Defisit Kalori (energi
+   akhir dikurangi) / Surplus Kalori (ditambah). Input cukup angka — tanda
+   minus/plus yang terketik tetap diabaikan (dipakai nilai mutlaknya). */
 adjNilai(){
-  if (!S.keb.adjEnable) return 0;
-  const raw = String(S.keb.adjKalori ?? "").replace(/[\u2212\u2013]/g, "-").replace(/\s+/g, "").replace(",", ".");
+  const mode = S.keb.adjMode;
+  if (mode !== "defisit" && mode !== "surplus") return 0;
+  const raw = String(S.keb.adjKalori ?? "").replace(/[-+\u2212\u2013\s]/g, "").replace(",", ".");
   const v = parseFloat(raw);
-  return isFinite(v) ? v : 0;
+  if (!isFinite(v) || v <= 0) return 0;
+  return mode === "defisit" ? -v : v;
 },
 
 kebutuhan(){
@@ -767,7 +785,7 @@ kebutuhan(){
   const adj = this.adjNilai();
   /* tampilan angka penyesuaian: bulat tanpa desimal, pecahan 1 desimal */
   const adjAbs = adj === 0 ? "" : Number.isInteger(Math.abs(adj)) ? Calc.fmtInt(Math.abs(adj)) : Calc.fmt(Math.abs(adj), 1);
-  const adjTxt = adj === 0 ? "" : `\nPenyesuaian defisit/surplus kalori: ${adj > 0 ? "+" : "\u2212"}${adjAbs} kkal`;
+  const adjTxt = adj === 0 ? "" : `\n${adj < 0 ? "Defisit" : "Surplus"} kalori: ${adj < 0 ? "\u2212" : "+"}${adjAbs} kkal`;
   const adjTotal = (base, total) => adj === 0 ? "" : `\nEnergi akhir = ${Calc.fmtInt(base)} ${adj > 0 ? "+" : "\u2212"} ${adjAbs} = ${Calc.fmtInt(total)} kkal/hari`;
   if (S.mode === "anak"){
     if (!a.bb || a.bb <= 0 || !usia) return null;
