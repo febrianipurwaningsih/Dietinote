@@ -70,8 +70,14 @@ const UI = {
       if (!resultsEl) return;
       const r = inputEl.getBoundingClientRect();
       resultsEl.style.left = Math.max(8, Math.round(r.left)) + "px";
-      resultsEl.style.top = Math.round(r.bottom + 5) + "px";
       resultsEl.style.width = Math.round(r.width) + "px";
+      /* bila ruang di bawah input kurang (mis. input di dasar layar),
+         buka daftar ke ATAS input agar hasil pencarian tetap terlihat */
+      const vh = window.innerHeight;
+      const h = Math.min(resultsEl.offsetHeight || 260, 260);
+      let top = Math.round(r.bottom + 5);
+      if (top + h > vh - 8) top = Math.max(8, Math.round(r.top - h - 5));
+      resultsEl.style.top = top + "px";
     };
     const close = () => {
       if (resultsEl){

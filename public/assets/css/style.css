@@ -322,6 +322,30 @@ table.tbl td .mono{font-variant-numeric:tabular-nums}
 [data-tip]:hover::after{content:attr(data-tip);position:absolute;bottom:calc(100% + 7px);left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;font-size:.72rem;font-weight:500;padding:6px 11px;border-radius:9px;white-space:normal;width:max-content;max-width:320px;z-index:60;box-shadow:var(--shadow-lg)}
 
 /* =====================================================================
+   MEAL PLAN (STEP 7) — Pembagian Menu Sehari
+===================================================================== */
+.mp-levels{display:flex;flex-wrap:wrap;gap:7px}
+.mp-level{border:1.5px solid var(--line);background:#fff;border-radius:99px;padding:5px 13px;font-size:.8rem;font-weight:700;color:var(--ink-2);cursor:pointer;transition:all .14s;font-variant-numeric:tabular-nums}
+.mp-level:hover{border-color:var(--teal);color:var(--teal-dark)}
+.mp-level.on{border-color:var(--teal);background:#E4F7F2;color:var(--teal-dark);box-shadow:0 3px 10px -4px rgba(12,111,102,.35)}
+.mp-level.rec{border-color:var(--gold);color:var(--gold-deep);background:#FDF8EA}
+.mp-level.rec.on{border-color:var(--teal);background:#E4F7F2;color:var(--teal-dark)}
+.card-title-actions{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.btn.btn-xs{padding:4px 10px;font-size:.72rem;border-radius:8px}
+.mp-time-name{font-weight:800;color:var(--teal-dark)}
+.mp-del-time,.mp-del-menu{color:var(--red)}
+.mp-food-cell{min-width:150px}
+.mp-food-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+table.mp-tbl td{padding:6px 8px}
+.mp-tbl input{font-size:.8rem}
+.mp-berat{max-width:76px}
+.mp-subtotal td{background:#F2F8F9;font-weight:700;border-top:1.5px solid var(--line)}
+.mp-subtotal td:first-child{color:var(--teal-dark)}
+td.mp-ok{color:var(--green);font-weight:700}
+td.mp-warn{color:var(--amber);font-weight:700}
+.mp-add-time .add-row{grid-template-columns:1.4fr .8fr auto}
+
+/* =====================================================================
    PRINT — dokumen medis F4 (215×330 mm)
 ===================================================================== */
 #print-root{display:none}
@@ -370,6 +394,14 @@ table.tbl td .mono{font-variant-numeric:tabular-nums}
 .doc .gcell .g-z{font-size:8.8pt;color:#0B5D56}
 .doc .rincian{font-size:9.6pt}
 .doc .rincian .f{font-family:"Courier New",monospace;font-size:8.8pt;background:#F4F8F9;border:.6pt dashed #B9CDD1;border-radius:3pt;padding:4pt 7pt;margin:3pt 0;display:block}
+/* ---- Meal Plan: tabel menu per waktu makan ---- */
+.doc p.f{font-size:8.8pt;color:#4A656D;margin:4pt 0 7pt;line-height:1.45}
+.doc .mpd-table{font-size:8.8pt;break-inside:auto;page-break-inside:auto}
+.doc .mpd-table th{font-size:7.6pt}
+.doc .mpd-table td{padding:3pt 5pt}
+.doc .mpd-table td.mpd-food{font-weight:700;vertical-align:top}
+.doc .mpd-table tfoot td{background:#F2F8F9;font-weight:700}
+.doc .mpd-table tfoot tr{break-inside:avoid;page-break-inside:avoid}
 
 @media print{
   @page{size:215mm 330mm;margin:30mm 25.4mm}

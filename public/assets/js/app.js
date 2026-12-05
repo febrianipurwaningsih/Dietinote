@@ -16,7 +16,8 @@ STEPS: [
   { n: 4, label: "Intervensi" },
   { n: 5, label: "Monev" },
   { n: 6, label: "Preskripsi Diet" },
-  { n: 7, label: "Unduh PDF" }
+  { n: 7, label: "Meal Plan" },
+  { n: 8, label: "Unduh PDF" }
 ],
 STORE_KEY: "dietinote_state_v1",
 
@@ -46,7 +47,8 @@ defaultState(mode){
     farmako: [],
     sum: { antro: { text: "", dirty: false }, biokimia: { text: "", dirty: false }, fisik: { text: "", dirty: false }, dietary: { text: "", dirty: false }, ekologi: { text: "", dirty: false }, farmako: { text: "", dirty: false } },
     diagnosis: [], intervensi: [], monev: [],
-    preskripsi: { jenis: "", tujuan: "", prinsip: "", syarat: "" }
+    preskripsi: { jenis: "", tujuan: "", prinsip: "", syarat: "" },
+    mealplan: { jenis: "", kalori: null, times: [] }
   };
 },
 
@@ -150,6 +152,7 @@ start(mode, saved){
   Plan.renderIntervensi();
   Plan.renderMonev();
   Plan.renderPreskripsi();
+  Mealplan.render();
   this.renderPreviewStep();
   this.go(S.step || 1);
   this.save();
@@ -172,6 +175,8 @@ loadSaved(){
     merged.keb = { ...def.keb, ...data.keb };
     merged.sum = { ...def.sum, ...data.sum };
     merged.antro = { ...def.antro, ...(data.antro || {}) };
+    merged.mealplan = { ...def.mealplan, ...(data.mealplan || {}) };
+    if (!Array.isArray(merged.mealplan.times)) merged.mealplan.times = [];
     return merged;
   } catch (e){ return null; }
 },
@@ -199,7 +204,7 @@ renderStepper(){
 },
 
 go(step){
-  if (step > 7){ /* tombol Selesai: kembali ke halaman depan */
+  if (step > 8){ /* tombol Selesai: kembali ke halaman depan */
     this.save();
     document.getElementById("screen-form").hidden = true;
     document.getElementById("screen-welcome").hidden = false;
@@ -207,7 +212,7 @@ go(step){
     window.scrollTo({ top: 0, behavior: "smooth" });
     return;
   }
-  step = Math.max(1, Math.min(7, step));
+  step = Math.max(1, Math.min(8, step));
   S.step = step;
   UI.$$(".step-panel").forEach(p => { p.hidden = +p.dataset.step !== step; });
   UI.$$(".step-chip").forEach(c => {
@@ -218,7 +223,7 @@ go(step){
   const activeChip = UI.$(".step-chip.active");
   if (activeChip) activeChip.scrollIntoView({ block: "nearest", inline: "center", behavior: "smooth" });
   document.getElementById("btn-prev").disabled = step === 1;
-  document.getElementById("btn-next").textContent = step === 7 ? "Selesai \u2197" : "Selanjutnya \u2192";
+  document.getElementById("btn-next").textContent = step === 8 ? "Selesai \u2197" : "Selanjutnya \u2192";
   const hints = {
     1: "Lengkapi identitas dietisien & pasien",
     2: "Lengkapi seluruh sub-bagian assessment",
@@ -226,10 +231,11 @@ go(step){
     4: "Rencana intervensi gizi",
     5: "Rencana monitoring & evaluasi",
     6: "Preskripsi diet",
-    7: "Periksa pratinjau, lalu unduh PDF"
+    7: "Susun pembagian menu sehari (meal plan)",
+    8: "Periksa pratinjau, lalu unduh PDF"
   };
-  document.getElementById("step-hint").textContent = `Langkah ${step}/7 \u2014 ${hints[step]}`;
-  if (step === 7) this.refreshPreview();
+  document.getElementById("step-hint").textContent = `Langkah ${step}/8 \u2014 ${hints[step]}`;
+  if (step === 8) this.refreshPreview();
   this.save();
   window.scrollTo({ top: 0, behavior: "smooth" });
 },
@@ -321,12 +327,12 @@ refreshUsia(){
   if (a3) a3.textContent = usiaField();
 },
 
-/* ------------------------------------------------- STEP 7: PREVIEW */
+/* ------------------------------------------------- STEP 8: PREVIEW */
 renderPreviewStep(){
-  const root = document.getElementById("step-7");
+  const root = document.getElementById("step-8");
   root.innerHTML = `
   <div class="card">
-    <div class="card-title"><span class="code">STEP 7</span> Pratinjau &amp; Unduh Dokumen</div>
+    <div class="card-title"><span class="code">STEP 8</span> Pratinjau &amp; Unduh Dokumen</div>
     <div class="card-desc">Periksa pratinjau dokumen medis di bawah. Klik <b>Download PDF</b> untuk mengunduh langsung, atau <b>Cetak / Save as PDF</b> untuk mencetak/menyimpan melalui dialog peramban (hasil vektor paling tajam). Pastikan Anda menyimpan hasil sebelum menutup halaman.</div>
     <div style="display:flex;gap:10px;flex-wrap:wrap">
       <button class="btn btn-primary" id="btn-download-final" type="button">
@@ -354,6 +360,7 @@ refreshPreview(){
   if (!S.antro.bb || !S.antro.tb) c.push("BB & TB");
   if (!S.diagnosis.length) c.push("Diagnosis gizi (PES)");
   if (!S.preskripsi.jenis) c.push("Jenis diet (preskripsi)");
+  if (!S.mealplan.times.length) c.push("Pembagian menu sehari (meal plan) \u2014 opsional");
   const el = document.getElementById("preview-check");
   if (el) el.innerHTML = c.length
     ? `<b>Perlu diperhatikan:</b> data berikut belum diisi \u2014 dokumen tetap dapat diunduh: ${c.join(" \u00b7 ")}`

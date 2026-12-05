@@ -315,6 +315,11 @@ buildHTML(){
   const foot = `
   <div class="page-foot"><span>Dokumen ini dihasilkan dengan Dietinote \u2014 Website NCP Digital 2026</span><span>NCP ${anak ? "Anak" : "Dewasa"}</span></div>`;
 
+  /* ---------- MEAL PLAN (bagian VII — Mealplan.toDocHTML) ---------- */
+  const mealplanHTML = (typeof Mealplan !== "undefined" && S.mealplan && S.mealplan.times && S.mealplan.times.length)
+    ? Mealplan.toDocHTML()
+    : "";
+
   return `
   <div class="doc">
     <div class="doc-page">
@@ -329,7 +334,8 @@ buildHTML(){
       ${monevList}
       <h2 class="sec">VI. Preskripsi Diet</h2>
       ${pres}
-      <h2 class="sec">VII. Rincian Perhitungan Kebutuhan Gizi</h2>
+      ${mealplanHTML}
+      <h2 class="sec">${mealplanHTML ? "VIII" : "VII"}. Rincian Perhitungan Kebutuhan Gizi</h2>
       ${rincian}
       ${grafik}
       ${ttd}
